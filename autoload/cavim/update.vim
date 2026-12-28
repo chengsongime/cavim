@@ -109,9 +109,58 @@ function! s:nothing(module, scan) abort
   for l:g in a:scan.groups
     let l:n += len(l:g.paths)
   endfor
+  let l:off = s:off_ports(a:scan)
+  if !empty(l:off)
+    return [l:off . '. No other changes for ' . a:module]
+  endif
   return [l:n ? printf('no automatic changes for %s: its %d instance(s) have all ports%s', a:module, l:n,
         \ len(filter(copy(a:scan.groups), 's:by_name(v:val)')) ? ', by .* where it is written' : '')
         \ : printf('no automatic changes for %s: no file of the project has an instance of it', a:module)]
+endfunction
+
+" The ports in branches of the module that are off now and that an instance does not
+" name: the first ones, and at how many more places.
+function! s:off_ports(scan) abort
+  let [l:first, l:more, l:files, l:seen] = ['', 0, {}, {}]
+  let l:names = filter(copy(get(s:header, 'names', [])), {_, name -> get(s:header.ports, name, []) !=# [[]] && s:unsettled(cavim#inst#under(s:header, name, []), 0)})
+  for l:i in empty(l:names) ? [] : a:scan.groups
+    let l:site = get(l:i, 'site', 0)
+    if type(l:site) != v:t_dict || has_key(l:seen, l:i.uri . string(l:site.open)) || s:by_name(l:i) || !empty(s:unnamed(l:i))
+      continue
+    endif
+    let l:seen[l:i.uri . string(l:site.open)] = 1
+    let l:path = cavim#lsp#fname_from_uri(l:i.uri)
+    if !has_key(l:files, l:path)
+      let l:files[l:path] = {'before': s:lines(l:path)}
+    endif
+    let l:f = l:files[l:path]
+    let l:ports = map(copy(l:i.ports), 'v:val.name')
+    let l:body = l:site.close[0] < len(l:f.before) ? s:slice(l:f, l:site.open, l:site.close) : ''
+    let l:off = empty(l:body) ? [] : filter(copy(l:names), 'index(l:ports, v:val) < 0 && !s:named(l:body, v:val)')
+    let l:groups = cavim#inst#by_condition(s:header, l:off, empty(l:off) ? [] : s:place(l:f, l:site.start))
+    let l:more += !empty(l:first) && !empty(l:groups)
+    if empty(l:first) && !empty(l:groups)
+      let [l:under, l:off] = l:groups[0]
+      let l:first = printf('%s %s under %s in the module, off now, and not connected at %s:%d', cavim#inst#names(l:off),
+            \ len(l:off) > 1 ? 'are' : 'is', s:condition(l:under), fnamemodify(l:path, ':~:.'), l:i.line)
+    endif
+  endfor
+  return empty(l:first) ? '' : l:first . (l:more ? printf(' and %d more', l:more) : '') . ': connect by hand under the same condition'
+endfunction
+
+" The place of [line, byte] in a file, see cavim#inst#place_at().
+function! s:place(f, at) abort
+  if !has_key(a:f, 'places')
+    let a:f.places = cavim#inst#places(a:f.before)
+  endif
+  return cavim#inst#place_at(a:f.places, a:at[0], a:at[1])
+endfunction
+
+" Whether the text of a list has a connection of port name, also in a branch that is
+" off or commented out; not `req.name` in a connection.
+function! s:named(body, name) abort
+  return a:body =~# '\%(^\|[^[:alnum:]_$\])]\)\.\s*' . (a:name =~# '^\h[[:alnum:]_$]*$' ? '\\\=' . escape(a:name, '$') . '\>'
+        \ : '\V\\' . escape(a:name, '\') . '\m\_s')
 endfunction
 
 " Why the connections or parameters of an instance have no names to match.
@@ -296,9 +345,14 @@ function! s:file(uri) abort
     throw 'CvUpdate: missing or read-only file ' . l:path
   endif
   let l:disk = cavim#lsp#file_lines(l:path)
-  let l:lines = l:loaded ? getbufline(l:b, 1, '$') : l:disk
+  let l:lines = l:loaded ? s:lines(l:path) : l:disk
   return {'uri': a:uri, 'disk': l:disk, 'before': l:lines, 'edits': [], 'summary': [], 'guarded': {},
         \ 'wires': {}}
+endfunction
+
+function! s:lines(path) abort
+  let l:b = cavim#lsp#file_bufnr(a:path)
+  return l:b > 0 && bufloaded(l:b) ? getbufline(l:b, 1, '$') : cavim#lsp#file_lines(a:path)
 endfunction
 
 function! s:pos(f, at) abort
@@ -314,6 +368,19 @@ function! s:add(f, start, end, text) abort
   call add(a:f.edits, {'range': l:r, 'newText': a:text})
 endfunction
 
+" Puts a comma and text behind a connection, [start, end].  An escaped name (`.\reg `) goes
+" on to the next blank, a comma right behind it would be part of it.
+function! s:add_comma(f, span, text) abort
+  let [l:n, l:c] = a:span[1]
+  let l:comma = ','
+  if s:slice(a:f, a:span[0], a:span[1]) =~# '^' . s:escaped_end
+    let l:rest = strpart(a:f.before[l:n], l:c)
+    let l:blank = l:rest =~# '^\s' && l:rest !~# '^\s/[/*]'
+    let [l:c, l:comma] = l:blank ? [l:c + 1, ','] : [l:c, ' ,']
+  endif
+  call s:add(a:f, [l:n, l:c], [l:n, l:c], l:comma . a:text)
+endfunction
+
 function! s:slice(f, start, end) abort
   let l:lines = a:f.before[a:start[0] : a:end[0]]
   let l:lines[-1] = strpart(l:lines[-1], 0, a:end[1])
@@ -321,16 +388,19 @@ function! s:slice(f, start, end) abort
   return join(l:lines, "\n")
 endfunction
 
+" The short form `.\reg` at the end, without its blank.
+let s:escaped_end = '\.\s*\\\S\+$'
 " Conditional text, what is not code, and what decides how a list is read.
 let s:guard = '`\%(ifn\=def\|elsif\|else\|endif\|include\)\>'
-let s:skip = '\\\S\+\|"\%(\\.\|[^"\\]\)*"\|//[^\n]*\|/\*\_.\{-}\*/'
+let s:skip = '\\[^[:space:]]\+\|"\%(\\.\|[^"\\]\)*"\|//[^\n]*\|/\*\_.\{-}\*/'
 let s:directive = '\C`\%(ifn\=def\|elsif\)\s\+\h[[:alnum:]_$]*\|`else\>\|`endif\>\|[\x01\x02]'
 
 " A list (connections or parameters) from its `(` to before its `)`, for s:read():
 " [words, how often an `endif closes an `ifdef from above the list].  A word is
-" text, a conditional directive, or \x01 and \x02 for translate_off and _on.
+" text, a conditional directive, or \x01 and \x02 for translate_off and _on.  Escaped
+" names are masked.
 function! s:words(text) abort
-  let l:text = substitute(a:text, s:skip, {m -> m[0] =~# '^["\\]' ? 'x' : !cavim#inst#switches(m[0]) ? ' '
+  let l:text = substitute(a:text, s:skip, {m -> m[0] =~# '^\\' ? '\' . s:masked(m[0][1:]) : m[0] =~# '^"' ? 'x' : !cavim#inst#switches(m[0]) ? ' '
         \ : cavim#inst#left_out(m[0]) ? "\x01" : "\x02"}, 'g')
   let l:text = substitute(l:text, '^\_s*#\=\_s*(', '', '')
   let [l:words, l:at, l:open, l:above] = [[], 0, 0, 0]
@@ -367,6 +437,11 @@ function! s:readings(list) abort
     endfor
   endfor
   return l:out
+endfunction
+
+" The characters of an escaped name that would count as brackets or commas.
+function! s:masked(name) abort
+  return substitute(a:name, '[^[:alnum:]_$]', '_', 'g')
 endfunction
 
 " The items of a list as one of its readings has them, without what is in brackets.
@@ -408,7 +483,7 @@ endfunction
 " Whether a comma stands between any two items and nowhere else.
 function! s:commas_fit(items) abort
   return len(a:items) == 1 && a:items[0] =~# '^\_s*$'
-        \ || empty(filter(copy(a:items), 'v:val =~# "^\\_s*$" || v:val =~# "^\\_s*\\.\\_.*\\.\\s*[[:alpha:]_*]"'))
+        \ || empty(filter(copy(a:items), 'v:val =~# "^\\_s*$" || v:val =~# "^\\_s*\\.\\_.*\\.\\s*[[:alpha:]_*\\\\]"'))
 endfunction
 
 " Whether the edits leave the list from start to end right in every reading that was
@@ -438,8 +513,8 @@ function! s:stands(f, start, end, new) abort
   let l:now = s:words(join(l:after, "\n"))
   for l:how in s:readings(l:old)
     let l:items = s:read(l:now, l:how)
-    let l:names = map(copy(l:items), 'matchstr(v:val, "^\\_s*\\.\\s*\\zs\\h[[:alnum:]_$]*")')
-    if !empty(filter(copy(a:new), 'index(l:names, v:val) < 0'))
+    let l:names = map(copy(l:items), 'matchstr(v:val, "^\\_s*\\.\\s*\\\\\\=\\zs[[:alnum:]_$]*")')
+    if !empty(filter(copy(a:new), 'index(l:names, s:masked(v:val)) < 0'))
           \ || !s:commas_fit(l:items) && s:commas_fit(s:read(l:old, l:how))
       return 0
     endif
@@ -486,7 +561,7 @@ endfunction
 function! s:clean(f, inst, param) abort
   let l:site = a:inst.site
   let l:written = a:param ? a:inst.overrides : a:inst.bindings
-  let l:known = map(copy(a:param ? a:inst.params : a:inst.ports), 'v:val.name')
+  let l:known = map(copy(a:param ? a:inst.params : a:inst.ports), 'v:val.name') + (a:param ? a:inst.stay_params : a:inst.stay)
   " One by position fits: see s:unnamed().
   let l:keep = map(copy(l:written), 'empty(v:val.name) || index(l:known, v:val.name) >= 0')
   let l:count = count(l:keep, 1)
@@ -551,7 +626,7 @@ endfunction
 " before it are free, 2 when nothing follows that stays.  lead: where the comma in
 " front of it on its line is, else where it starts.  0: not such a one.
 function! s:drop(f, lead, start, end, comma, trim) abort
-  if s:slice(a:f, a:start, a:end) !~# '^\.\s*\h[[:alnum:]_$]*\_s*(\_s*)$'
+  if s:slice(a:f, a:start, a:end) !~# '^\.\s*\%(\h[[:alnum:]_$]*\|\\[^[:space:]]\+\s\)\_s*(\_s*)$'
         \ || (!empty(a:comma) && s:slice(a:f, a:comma[0], a:comma[1]) !=# ',')
     return 0
   endif
@@ -565,6 +640,8 @@ function! s:drop(f, lead, start, end, comma, trim) abort
   else
     let l:from = a:trim && l:before =~# '\S' && (a:trim > 1 || l:after =~# '^\s*$')
           \ ? strlen(substitute(l:before, '\s*$', '', '')) : a:lead[1]
+    " The blank that ends an escaped name stays.
+    let l:from += l:from < strlen(l:before) && strpart(l:before, 0, l:from) =~# s:escaped_end
     call s:add(a:f, [a:lead[0], l:from], empty(a:comma) && l:before =~# '\S' ? l:to : [l:to[0], l:to[1] + strlen(matchstr(l:after, '^\s*'))], '')
   endif
   return 1
@@ -597,10 +674,10 @@ function! s:wire_name(inst, port) abort
   if len(l:prefixes) >= 2 && len(uniq(sort(l:prefixes))) == 1
     return l:prefixes[0] . strpart(a:port, strlen(l:role))
   endif
-  let l:name = a:inst.site.name
+  let l:name = cavim#names#plain(a:inst.site.name)
   let l:text = cavim#toml#value(cavim#lsp#fname_from_uri(a:inst.uri), 'autoinst', 'output')
   if !empty(l:text) && l:text !=# '{port}'
-    for [l:key, l:value] in items({'port': a:port, 'inst': l:name, 'module': a:inst.module,
+    for [l:key, l:value] in items({'port': a:port, 'inst': l:name, 'module': cavim#names#plain(a:inst.module),
           \ 'inst_short': tolower(substitute(l:name, '\C^[uU]_', '', ''))})
       let l:text = substitute(l:text, '{' . l:key . '}', l:value, 'g')
     endfor
@@ -747,7 +824,7 @@ function! s:add_ports(f, inst, new, kept, way) abort
   let l:s = a:inst.site
   let l:line = a:f.before[l:s.open[0]]
   let l:body = s:slice(a:f, l:s.open, l:s.close)
-  let l:ports = map(copy(a:inst.ports), 'v:val.name')
+  let l:ports = map(copy(a:inst.ports), 'v:val.name') + a:inst.stay
   " A macro can write something else, or nothing, in another configuration.
   " New ports go next to a connection that is written out.
   let l:macro = map(range(0, len(l:s.ports) - 1, 2), 's:slice(a:f, l:s.ports[v:val][0], l:s.ports[v:val][1]) !~# "^\\."')
@@ -786,14 +863,14 @@ function! s:add_ports(f, inst, new, kept, way) abort
     let l:end = l:s.ports[-1][1]
     let l:rest = strpart(a:f.before[l:end[0]], l:end[1])
     if l:rest =~# '^\s*\%(//.*\|/\*.*\*/\s*\)\=$' && l:end[0] < l:s.close[0]
-      call s:add(a:f, l:end, l:end, ',')
+      call s:add_comma(a:f, l:s.ports[-1], '')
       let l:eol = [l:end[0], strlen(a:f.before[l:end[0]])]
       call s:add(a:f, l:eol, l:eol, l:indent . join(l:new, ',' . l:indent))
       return 1
     elseif l:end[0] == l:s.close[0] && strpart(a:f.before[l:end[0]], l:end[1], l:s.close[1] - l:end[1]) =~# '^\s*$'
       " A one-line instance stays on one line.
-      call s:add(a:f, l:end, l:end, l:s.open[0] == l:s.close[0]
-            \ ? ', ' . join(l:new, ', ') : ',' . l:indent . join(l:new, ',' . l:indent))
+      call s:add_comma(a:f, l:s.ports[-1], l:s.open[0] == l:s.close[0]
+            \ ? ' ' . join(l:new, ', ') : l:indent . join(l:new, ',' . l:indent))
       return 1
     endif
   endif
@@ -808,6 +885,84 @@ function! s:add_ports(f, inst, new, kept, way) abort
     endif
   endif
   return 0
+endfunction
+
+" What the module has port name under that the instance is not under; a:1: parameter.
+function! s:under(f, inst, name, ...) abort
+  let l:header = get(a:000, 0, 0) ? get(s:header, 'params', {}) : s:header
+  let l:under = cavim#inst#under(l:header, a:name, [])
+  return empty(l:under.text) ? l:under : cavim#inst#under(l:header, a:name, s:place(a:f, a:inst.site.start))
+endfunction
+
+" Whether a port or parameter of the module has a condition that is left to the user, from
+" what s:under() says; now: 2 when the module has it now, 0 when not.  Not when it only is
+" what the file of the module always settles itself (`define A above `ifdef A): that macro
+" may not be defined at the instance.
+function! s:unsettled(under, now) abort
+  return !empty(a:under.put) || !empty(a:under.text) && a:under.there != a:now
+endfunction
+
+function! s:condition(under) abort
+  return empty(a:under.put) ? a:under.text : a:under.put
+endfunction
+
+" What the update does not see to in these ports (`#name`: parameters): s:verify() does
+" not count them.
+function! s:guard_port(f, group, names) abort
+  for l:path in empty(a:names) ? [] : a:group.paths
+    let a:f.guarded[l:path] = get(a:f.guarded, l:path, []) + a:names
+  endfor
+endfunction
+
+" Whether AutoInst puts the missing ports in names into the `ifdef they need: beside
+" connections on lines of their own, one of them always there, and none that has the
+" same condition in the module and is written without it, which it follows.  With one
+" that the module does not have now it writes nothing.
+function! s:autoinst_writes(f, inst, under, names) abort
+  let l:s = a:inst.site
+  if a:under.hand || !empty(a:inst.stay) || s:by_name(a:inst) || l:s.open[0] == l:s.close[0]
+        \ || len(l:s.ports) != 2*len(a:inst.bindings) - 1
+    return 0
+  endif
+  let l:here = s:place(a:f, l:s.start)
+  let l:list = s:slice(a:f, l:s.start, l:s.close)
+  let l:places = l:list =~# s:guard || cavim#inst#switches(l:list)
+        \ ? map(range(len(a:inst.bindings)), 's:place(a:f, l:s.ports[2*v:val][0])') : repeat([l:here], len(a:inst.bindings))
+  let l:ports = map(copy(a:inst.ports), 'v:val.name')
+  " (Without one before them they go in front of the next one.)
+  let l:before = {}
+  for l:name in index(l:ports, a:names[0]) > 0 ? l:ports[: index(l:ports, a:names[0]) - 1] : []
+    let l:before[l:name] = 1
+  endfor
+  let l:front = match(map(copy(a:inst.bindings), {n, b -> l:places[n] ==# l:here && has_key(l:before, b.name)}), 1) < 0
+  for l:n in range(len(l:places))
+    let [l:from, l:to] = l:s.ports[2*l:n]
+    let l:rest = strpart(a:f.before[l:to[0]], l:to[1])
+    if l:rest !~# '^\s*,\=\s*\%(//.*\|/\*.\{-}\*/\s*\)\=\r\=$' && !(l:to[0] == l:s.close[0] && l:rest =~# '^\s*)')
+          \ || l:front && strpart(a:f.before[l:from[0]], 0, l:from[1]) =~# '\S'
+      return 0
+    endif
+  endfor
+  return index(l:places, l:here) >= 0 && empty(filter(copy(a:inst.bindings), {n, b -> get(s:header.ports, b.name, []) !=# [[]]
+        \ && s:under(a:f, a:inst, b.name).text ==# a:under.text && !empty(cavim#inst#under(s:header, b.name, l:places[n]).text)}))
+endfunction
+
+function! s:brought(under) abort
+  return a:under.made && !a:under.doubt ? ', from a macro or an `include' : ''
+endfunction
+
+function! s:stays(names, under, what) abort
+  let l:many = len(a:names) > 1
+  return printf(a:under.made ? '%s %s: the module may have %s under %s' . s:brought(a:under) . ', look there'
+        \ : '%s %s: the module has %s under %s, put the ' . a:what . ' under the same `ifdef by hand',
+        \ cavim#inst#names(a:names), l:many ? 'stay' : 'stays', l:many ? 'them' : 'it', s:condition(a:under))
+endfunction
+
+function! s:not_written(names, under, autoinst) abort
+  let l:many = len(a:names) > 1
+  return printf('%s %s under %s in the module%s', cavim#inst#names(a:names), a:under.made ? 'may be' : l:many ? 'are' : 'is', s:condition(a:under),
+        \ a:autoinst ? printf(': AutoInst (:cvaction) writes %s with the `ifdef', l:many ? 'them' : 'it')
+        \ : s:brought(a:under) . printf(': connect %s by hand under the same condition', l:many ? 'them' : 'it'))
 endfunction
 
 " What an update of one instance needs, or why this one is left to the user.
@@ -830,14 +985,22 @@ function! s:update_site(f, group, wires) abort
       throw 'CvUpdate: incompatible shared interfaces at ' . l:i.path
     endif
   endfor
+  " Connections of ports that a branch of the module has which is off now.
+  let l:i.stay = filter(copy(l:old), '!empty(v:val) && index(l:ports, v:val) < 0 && s:unsettled(s:under(a:f, l:i, v:val), 0)')
+  let l:notes = map(cavim#inst#by_condition(s:header, l:i.stay, empty(l:i.stay) ? [] : s:place(a:f, l:s.start)), 's:stays(v:val[1], v:val[0], "connection")')
+  " The same for values of parameters.
+  let l:i.stay_params = filter(map(copy(l:i.overrides), 'v:val.name'),
+        \ '!empty(v:val) && index(l:params, v:val) < 0 && s:unsettled(s:under(a:f, l:i, v:val, 1), 0)')
+  let l:notes += map(cavim#inst#by_condition(get(s:header, 'params', {}), l:i.stay_params, empty(l:i.stay_params) ? [] : s:place(a:f, l:s.start)),
+        \ 's:stays(v:val[1], v:val[0], "value")')
+  let l:open = []
   if s:clean(a:f, l:i, 1) && !empty(a:f.edits)
         \ && !s:stands(a:f, l:s.hash, [l:s.paramEnd[0], l:s.paramEnd[1] - 1], [])
     throw 'CvUpdate: cannot remove a parameter next to a translate_off region at ' . l:i.path
   endif
   let l:kept = s:clean(a:f, l:i, 0)
   let l:body = s:slice(a:f, l:s.open, l:s.close)
-  let l:style = cavim#inst#binding_style(split(l:body, "\n"), '')
-  let l:new = []
+  let [l:new, l:style] = [[], {}]
   let l:names = []
   let l:decls = []
   let l:indent = matchstr(a:f.before[l:s.start[0]], '^\s*')
@@ -850,19 +1013,18 @@ function! s:update_site(f, group, wires) abort
           \ || index(get(l:i, 'byName', []), l:p.name) >= 0
       continue
     endif
-    if l:p.name !~# '^\h[[:alnum:]_$]*$'
-      throw 'CvUpdate: unsupported port name ' . l:i.path . '.' . l:p.name
-    endif
-    if l:body =~# '\%(^\|[^[:alnum:]_$\])]\)\.\s*' . escape(l:p.name,'$') . '\>'
-      " Not `req.name` in a connection.  Never duplicate a binding in an inactive arm or a commented stub.
+    if s:named(l:body, l:p.name)
+      " Never duplicate a binding in an inactive arm or a commented stub.
       call add(a:f.summary, '  ! keep conditional or commented .' . l:p.name)
-      for l:path in a:group.paths
-        let a:f.guarded[l:path] = get(a:f.guarded, l:path, []) + [l:p.name]
-      endfor
+      call s:guard_port(a:f, a:group, [l:p.name])
+      continue
+    elseif s:unsettled(s:under(a:f, l:i, l:p.name), 2)
+      call add(l:open, l:p.name)
       continue
     endif
     let l:name = ''
-    if a:wires && l:p.direction ==# 'output' && !has_key(a:f.wires, l:p.name) && s:used_undeclared(a:f.before, l:p.name)
+    if a:wires && l:p.direction ==# 'output' && !has_key(a:f.wires, l:p.name) && cavim#names#is_plain(l:p.name)
+          \ && s:used_undeclared(a:f.before, l:p.name)
       " Its declaration belongs above that use: AutoWire's work.
       let l:name = l:p.name
       let a:f.wires[l:name] = 1
@@ -870,7 +1032,7 @@ function! s:update_site(f, group, wires) abort
     elseif a:wires && l:p.direction ==# 'output' && l:s.direct && l:p.vector && l:p.bits
           \ && l:p.type =~# '^\%(logic\|reg\|bit\)\%(\s\+signed\)\=\s*\%(\[\d\+:\d\+\]\)\=$'
           \ && empty(filter(copy(a:group.copies), 'v:val.ports[index(l:ports, l:p.name)].type !=# l:p.type'))
-      let l:try = s:wire_name(l:i, l:p.name)
+      let l:try = s:wire_name(l:i, cavim#names#plain(l:p.name))
       if l:try =~# '^\h\w*$' && !has_key(a:f.wires, l:try) && match(a:f.before, '\C\<' . l:try . '\>') < 0
         let l:name = l:try
         let a:f.wires[l:name] = 1
@@ -886,9 +1048,15 @@ function! s:update_site(f, group, wires) abort
       endif
     endif
     call add(l:names, l:p.name)
-    call add(l:new, '.' . l:p.name . '(' . cavim#inst#binding_net(l:name, l:style) . ')')
+    let l:style = empty(l:style) && !empty(l:name) ? cavim#inst#binding_style(split(l:body, "\n"), '') : l:style
+    call add(l:new, '.' . cavim#names#text(l:p.name) . '(' . (empty(l:name) ? '' : cavim#inst#binding_net(l:name, l:style)) . ')')
     call add(a:f.summary, '  + ' . l:new[-1] . '  ' . l:p.direction . ' ' . l:p.type)
   endfor
+  for [l:under, l:same] in cavim#inst#by_condition(s:header, l:open, empty(l:open) ? [] : s:place(a:f, l:s.start))
+    call add(l:notes, s:not_written(l:same, l:under, s:autoinst_writes(a:f, l:i, l:under, l:same)))
+  endfor
+  let a:f.summary += map(copy(l:notes), '"  ! " . v:val')
+  call s:guard_port(a:f, a:group, l:i.stay + l:open + map(copy(l:i.stay_params), '"#" . v:val'))
   if !empty(l:decls)
     call s:add(a:f, l:at, l:at, l:at[1] ? join(l:decls, "\n" . l:indent) . "\n" . l:indent
           \ : join(map(l:decls, 'l:indent . v:val . "\n"'), ''))
@@ -906,6 +1074,9 @@ function! s:update_site(f, group, wires) abort
   if !s:stands(a:f, l:s.open, l:s.close, [])
     throw 'CvUpdate: cannot remove a binding behind a translate_off region at ' . l:i.path
   elseif empty(l:new)
+    if empty(a:f.edits) && !empty(l:notes)
+      throw printf('CvUpdate: %s (%s)', join(l:notes, '; '), a:group.paths[0])
+    endif
     return
   elseif l:body !~# s:guard && !empty(l:s.ports) && s:slice(a:f, l:s.ports[0][0], l:s.ports[0][1]) !~# '^\.'
     throw printf('CvUpdate: %s:%d  %s: no place for a new port next to the macros in its port list, edit it by hand',
@@ -921,7 +1092,7 @@ function! s:binding_layout(f, site, default) abort
   let l:indent = ''
   let l:width = 0
   for l:n in range(a:site.open[0], a:site.close[0])
-    let l:m = matchlist(a:f.before[l:n], '\C^\(\s*\)\(\.\h[[:alnum:]_$]*\)\(\s*\)(')
+    let l:m = matchlist(a:f.before[l:n], '\C^\(\s*\)\(\.\%(\h[[:alnum:]_$]*\|\\\S\+\s\)\)\(\s*\)(')
     if empty(l:m)
       continue
     endif
@@ -939,7 +1110,7 @@ function! s:pad_binding(text, width) abort
   if !a:width
     return a:text
   endif
-  let l:name = matchstr(a:text, '\C^\.\h[[:alnum:]_$]*')
+  let l:name = matchstr(a:text, '\C^\.\%(\h[[:alnum:]_$]*\|\\\S\+\s\)')
   return l:name . repeat(' ', max([1, a:width - strlen(l:name)])) . strpart(a:text, strlen(l:name))
 endfunction
 
@@ -1086,6 +1257,8 @@ function! s:verify(args, scan, chosen) abort
     let l:guarded = get(get(l:file, 'guarded', {}), l:i.path, [])
     if !empty(l:guarded)
       call filter(l:i.ports, 'index(l:guarded, v:val.name) < 0')
+      call filter(l:i.bindings, 'index(l:guarded, v:val.name) < 0')
+      call filter(l:i.overrides, 'index(l:guarded, "#" . v:val.name) < 0')
     endif
   endfor
   let l:pending = cavim#impact#updates(l:proposed)
@@ -1133,17 +1306,23 @@ function! cavim#update#run(arg) abort
     call cavim#ui#warn('CvUpdate: run from source or an CvImpact list')
     return 0
   endif
-  let l:module = empty(a:arg) ? s:module(l:impact ? l:ctx.module : '') : a:arg
-  if l:module !~# '^\h[[:alnum:]_$]*$'
+  let l:module = cavim#names#given(empty(a:arg) ? s:module(l:impact ? l:ctx.module : '') : a:arg)
+  if empty(l:module)
     call cavim#ui#warn('CvUpdate: specify a module name')
     return 0
   endif
   let l:args = [cavim#lsp#buffer_uri(), l:module]
   try
     let l:scan = s:scan(l:args)
+    let s:header = call('cavim#inst#header', [l:module] + (empty(l:scan.groups) ? [[]]
+          \ : map([l:scan.groups[0].ports, l:scan.groups[0].params], 'map(copy(v:val), "v:val.name")')))
+    if has_key(s:header, 'names') && empty(s:header.names) && !empty(l:scan.groups) && !empty(l:scan.groups[0].ports)
+      let s:note += [printf('note: the ports of %s could not be read in its text, check those under `ifdef there', l:module)]
+    endif
     let l:sites = s:candidates(l:scan)
     if empty(l:sites)
-      call cavim#ui#echo('CvUpdate: ' . join(s:nothing(l:module, l:scan), "\n  "), 'None')
+      let l:why = s:nothing(l:module, l:scan)
+      call call(len(l:why) == 1 ? 'cavim#ui#result' : 'cavim#ui#echo', ['CvUpdate: ' . join(l:why, "\n  "), 'None'])
       return 0
     endif
     let l:selected = s:pick(l:sites)

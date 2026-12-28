@@ -125,7 +125,11 @@ function! cavim#codeaction#open(l1, l2) abort
           \ . ': unavailable: ' . l:disabled.reason, 'WarningMsg')
     return
   endif
-  call cavim#codeaction#execute(l:actions[l:idx], a:l1, a:l2)
+  let l:title = get(l:actions[l:idx], 'title', '')
+  let l:empty = cavim#inst#autoinst_empty(l:title, a:l1)
+  if cavim#codeaction#execute(l:actions[l:idx], a:l1, a:l2) && l:empty
+    call cavim#inst#autoinst_written(l:title, l:empty)
+  endif
 endfunction
 
 " Conditional-compilation directive lines.

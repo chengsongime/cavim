@@ -2,6 +2,8 @@
 " Keep the plan inert until the whole selected set passes a second check.
 let s:id = '^[A-Za-z_][A-Za-z_0-9$]*$'
 let s:conditional = ' has every connection inside `ifdef, connect one outside it first'
+let s:twice = ' stands in another `ifdef branch too, connect each by hand'
+let s:region = ' between translate_off and translate_on, '
 
 " The files of the filelist that are not there: the first one and how many.
 function! s:missing(data, of) abort
@@ -160,7 +162,10 @@ function! s:fields(inst, prefix, data) abort
           \ '{"key": a:prefix, "before": "", "after": "", "whole": 1, "port": v:val}')
   endif
   for l:e in l:entries
-    if empty(l:e.key) || l:e.port.name !~# s:id || has_key(l:fields, l:e.key)
+    if l:e.port.name !~# s:id
+      throw printf('Group: port %s of %s has an escaped name, which is not written here: connect this group by hand',
+            \ trim(cavim#names#text(l:e.port.name)), a:inst.path)
+    elseif empty(l:e.key) || has_key(l:fields, l:e.key)
       throw 'Group: invalid or duplicate field ' . l:e.port.name
     endif
     let l:fields[remove(l:e, 'key')] = extend(l:e, {'binding': get(l:map, l:e.port.name, {}),
@@ -270,9 +275,1323 @@ function! s:declare_at(header, after) abort
   return l:at
 endfunction
 
-function! s:declare(header, after, lines) abort
-  let l:at = s:declare_at(a:header, a:after)
-  return [l:at, get(l:at, 'token', ';'), "\n" . join(a:lines, "\n") . "\n"]
+" insts: the declaration stands above them.
+function! s:declare(before, header, after, insts, lines) abort
+  let l:start = s:body_start(a:before, a:header, min(map(copy(a:insts), 'v:val.open.line')))
+  let l:at = s:declare_at(l:start, a:after)
+  " One blank line behind them, not a second one below the imports.
+  let l:gap = l:at is l:start && l:at isnot a:header && get(a:before, l:at.line, 'x') !~# '\S' ? '' : "\n"
+  return [l:at, get(l:at, 'token', ';'), "\n" . join(a:lines, "\n") . l:gap]
+endfunction
+
+" Comments, strings and conditional directives, and the rest of a list.  (\S is
+" a line break too.)
+let s:words = '\C\\[^[:space:]]\+\|"\%(\\.\|[^"\\]\)*"\|//[^\n]*\|/\*\_.\{-}\*/\|`\%(ifn\=def\|elsif\)\s\+\w\+\|`\w\+'
+let s:list_words = s:words . '\|[][(){},]\|[^[:space:]][^[:space:]"\\/`()[\]{},]*'
+
+" A line without one of these has none of s:words that count.  (Vim finds plain text
+" some ten times as fast as a pattern with branches.)
+let s:plain = ['`', '/\*', '\ctranslate_', '\csynthesis']
+" A block comment that goes on in the next line.
+let s:open_comment = '^\%(//[^\n]*\|/\*\_.\{-}\*/\|"\%(\\.\|[^"\\]\)*"\|\%(//\|/\*\)\@!\_.\)*/\*\%(\_.*\*/\)\@!'
+
+" Reads before from at up to line last for s:next(), a line at a time: in one long
+" text each word takes longer.  a:1: only lines that match one of these.
+function! s:reader(before, at, last, words, ...) abort
+  " (No search goes on behind last.)
+  let l:reader = {'before': a:last < len(a:before) ? a:before[: a:last - 1] : a:before, 'next': a:at.line - 1, 'last': a:last, 'words': a:words, 'only': [], 'found': []}
+  call s:read(l:reader)
+  let l:reader.only = a:0 ? a:1 : []
+  let l:reader.found = map(copy(l:reader.only), 'match(l:reader.before, v:val, l:reader.next)')
+  let l:reader.pos = a:at.col
+  return l:reader
+endfunction
+
+function! s:read(reader) abort
+  let l:at = a:reader.next
+  if !empty(a:reader.only)
+    call map(a:reader.found, 'v:val < 0 || v:val >= l:at ? v:val : match(a:reader.before, a:reader.only[v:key], l:at)')
+    let l:at = min(filter(copy(a:reader.found), 'v:val >= 0') + [a:reader.last])
+  endif
+  if l:at >= a:reader.last
+    return 0
+  endif
+  let l:text = a:reader.before[l:at]
+  let l:end = l:at
+  while stridx(l:text, '/*') >= 0 && l:text =~# s:open_comment
+    let l:more = match(a:reader.before, '\*/', l:end + 1)
+    if l:more < 0
+      break
+    endif
+    let l:text .= "\n" . join(a:reader.before[l:end + 1 : l:more], "\n")
+    let l:end = l:more
+  endwhile
+  call extend(a:reader, {'text': l:text, 'line': l:at + 1, 'pos': 0, 'next': l:end + 1})
+  return 1
+endfunction
+
+" The next word, '' at the end.
+function! s:next(reader) abort
+  while 1
+    let [l:word, l:from, l:to] = matchstrpos(a:reader.text, a:reader.words, a:reader.pos)
+    if l:from >= 0
+      let a:reader.pos = l:to
+      return l:word
+    elseif !s:read(a:reader)
+      return ''
+    endif
+  endwhile
+endfunction
+
+" What the lists and bodies that begin in one branch of an `ifdef have in every
+" configuration: end is the place of the last `endif that closes an `ifdef from
+" above at ({}: none), closes how many there are.  Behind it, or else behind
+" at, up to line last or the end of a list: how many items (items), how many of them outside of `ifdef and
+" translate_off (always), whether it goes on with a comma, and whether synthesis
+" leaves it out (off).  regions: whether the text has a translate_off.
+function! s:common(before, at, last, words) abort
+  return s:once(function('s:read_common'), [a:before, a:at, a:last, a:words])
+endfunction
+
+" What Read says for args, the first one the text: read once per text, since a module
+" is looked at for each of its variants.  Not to be changed by the caller.
+function! s:once(Read, args) abort
+  let l:n = indexof(s:read_once, {_, once -> once.before is a:args[0]})
+  if l:n < 0
+    " (A route goes through the texts of several files.  The same text again, as that of the
+    " last check or command, has the same of all that is not from another file.)
+    let l:same = indexof(s:read_once, {_, once -> once.before ==# a:args[0]})
+    let l:found = l:same < 0 ? {} : filter(copy(s:read_once[l:same].found), 'v:key !~# "_\\%(modules\\|of_module\\|read_shaky\\)''"')
+    let s:read_once = s:read_once[max([0, len(s:read_once) - 7]) :] + [{'before': a:args[0], 'found': l:found}]
+  endif
+  let l:found = s:read_once[l:n].found
+  let l:key = string([a:Read] + map(a:args[1:], {_, v -> type(v) == v:t_dict ? [v.line, v.col] : v}))
+  if !has_key(l:found, l:key)
+    let l:found[l:key] = call(a:Read, a:args)
+  endif
+  return l:found[l:key]
+endfunction
+let s:read_once = []
+
+let s:to_semicolon = '^[^`"/*]*;'
+
+function! s:read_common(before, at, last, words) abort
+  let l:out = {'end': {}, 'closes': 0, 'items': 0, 'always': 0, 'comma': 0, 'off': 0, 'regions': 0}
+  let l:body = a:words ==# s:words
+  " (What stands before the `(` on its line, an import too, is not of the list.)
+  let l:first = l:body ? '' : strpart(a:before[a:at.line - 1], a:at.col)
+  let l:end = l:body ? match(a:before, '`endif', a:at.line - 1) : l:first =~# s:to_semicolon ? a:at.line - 1 : match(a:before, s:to_semicolon, a:at.line)
+  if l:body ? l:end < 0 || l:end >= a:last : l:end >= 0 && match([l:first] + a:before[a:at.line : l:end], join(s:plain, '\|')) < 0
+    " No `endif, or nothing of this in the list.
+    return l:out
+  endif
+  " (Only a comment with translate_off counts.)
+  let l:reader = s:reader(empty(s:once(function('s:switches'), [a:before])) ? s:bare(a:before) : a:before, a:at, a:last, a:words, l:body ? s:plain : [])
+  " other: inside the other branches, where the list opens once more.
+  let [l:open, l:level, l:off, l:start, l:other] = [0, 0, 0, 1, 0]
+  while l:level >= 0
+    let l:word = s:next(l:reader)
+    if empty(l:word)
+      break
+    elseif l:other && l:word !~# '^`\%(ifn\=def\|endif\)\>'
+      continue
+    elseif l:word =~# '^/[/*]'
+      if cavim#inst#switches(l:word)
+        let l:off = cavim#inst#left_out(l:word)
+        let l:out.regions = 1
+      endif
+    elseif l:word =~# '^`ifn\=def\>'
+      let l:open += 1
+    elseif l:word ==# '`endif' && l:open
+      let l:open -= 1
+    elseif l:word ==# '`endif'
+      call extend(l:out, {'end': s:place(a:before, a:at.uri, l:reader), 'closes': l:out.closes + 1, 'items': 0, 'always': 0, 'comma': 0, 'off': l:off})
+      let [l:start, l:other] = [1, 0]
+    elseif l:word =~# '^`\%(else\|elsif\)\>'
+      let l:other = !l:open
+    elseif l:word ==# '`include'
+      continue
+    elseif l:word =~# '^[([{]$'
+      let l:level += 1
+    elseif l:word =~# '^[])}]$'
+      let l:level -= 1
+    elseif l:level
+      continue
+    elseif l:word ==# ','
+      let l:out.comma = l:out.comma || l:start && !l:out.always
+      let l:start = 1
+    elseif l:start
+      let l:out.items += 1
+      let l:out.always += !l:open && !l:off
+      let l:start = 0
+    endif
+  endwhile
+  return l:out
+endfunction
+
+" The place of the last character that reader has read, for text_edits().
+function! s:place(before, uri, reader) abort
+  let l:lines = split(strpart(a:reader.text, 0, a:reader.pos), "\n", 1)
+  let l:at = {'uri': a:uri, 'line': a:reader.line + len(l:lines) - 1, 'col': strlen(l:lines[-1])}
+  let l:at.token = a:before[l:at.line-1][l:at.col-1]
+  return l:at
+endfunction
+
+" Where the first items of the list that opens at open go: behind its `(`, or behind
+" the `endif when that stands in a branch.
+function! s:list_start(before, open) abort
+  let l:list = s:common(a:before, a:open, len(a:before), s:list_words)
+  return empty(l:list.end) ? extend({'token': '('}, a:open) : copy(l:list.end)
+endfunction
+
+" Why no new item can go there: no comma behind it is right in every configuration
+" and for synthesis.  '' when one can.
+function! s:no_place(before, open, item) abort
+  let l:list = s:common(a:before, a:open, len(a:before), s:list_words)
+  if l:list.closes && l:list.comma
+    return ' goes on with a comma behind `endif, write the new ' . a:item . ' by hand'
+  elseif l:list.off && l:list.always
+    return ' has its `endif' . s:region . 'write the new ' . a:item . ' by hand'
+  elseif l:list.closes ? !l:list.always || l:list.off : l:list.regions && l:list.items && !l:list.always
+    return ' has no ' . a:item . ' outside `ifdef or translate_off, ' . (a:item ==# 'port' ? 'declare' : 'connect') . ' one there first'
+  endif
+  return ''
+endfunction
+
+" The branches that are open after this directive: per `ifdef its number, that of the
+" branch (at), the conditions of the branch (if) and those of what comes behind it (else).
+function! s:branch(open, word) abort
+  let l:word = substitute(a:word, '\s\+', ' ', '')
+  if l:word =~# '^`if'
+    let s:ifdefs = get(s:, 'ifdefs', 0) + 1
+    call add(a:open, {'id': s:ifdefs, 'at': 0, 'if': [l:word], 'else': [l:word =~# '^`ifdef' ? '`ifndef' . l:word[6:] : '`ifdef' . l:word[7:]]})
+  elseif !empty(a:open) && l:word ==# '`endif'
+    call remove(a:open, -1)
+  elseif !empty(a:open) && l:word =~# '^`els'
+    let l:last = a:open[-1]
+    let a:open[-1] = {'id': l:last.id, 'at': l:last.at + 1, 'if': l:last.else + (l:word ==# '`else' ? [] : ['`ifdef' . l:word[6:]]),
+          \ 'else': l:last.else + (l:word ==# '`else' ? [] : ['`ifndef' . l:word[6:]])}
+  endif
+endfunction
+
+" The conditions around the whole module whose header ends at header.
+function! s:around_module(before, header) abort
+  return flattennew(map(s:branches_at(a:before, a:header), 'v:val.if'))
+endfunction
+
+" The branches that are open in the line of at, see s:branch().
+function! s:branches_at(before, at) abort
+  return copy(s:open_at(a:before, {'line': a:at.line, 'col': v:maxcol}))
+endfunction
+
+" Those at the place at, each with the place where it begins (from) and that of its
+" `ifdef (above).  Not to be changed.
+function! s:open_at(before, at) abort
+  let l:all = s:once(function('s:scopes'), [a:before])[0].branches
+  let l:n = indexof(l:all, {_, v -> v.line > a:at.line || v.line == a:at.line && v.col > a:at.col})
+  return l:all[l:n < 0 ? -1 : l:n - 1].open
+endfunction
+
+" The places in the module where an instance name opens its list (open), in all
+" branches, and the branches around each (in); its module and parameters in each
+" configuration (ways), see s:head(); whether a directive stands between the name and
+" the list (split).  When the name is there only once (lone): [] if its head has no
+" directive and no macro.
+function! s:heads(before, header, last, name) abort
+  let [l:there, l:lines] = ['\C\<' . a:name . '\>\s*\%($\|[[(/`]\)', s:bare(a:before)]
+  let l:first = match(l:lines, l:there, a:header.line - 1)
+  let l:next = l:first < 0 ? -1 : match(l:lines, l:there, l:first + 1)
+  let l:lone = l:next < 0 || l:next >= a:last
+  if l:lone && l:first < 0
+    return []
+  elseif l:lone
+    " From the last `;` in front of the name to its `(`.
+    let l:col = match(a:before[l:first], l:there)
+    let l:from = s:behind_item(slice(a:before, 0, l:first) + [strpart(a:before[l:first], 0, l:col)], a:header)
+    let l:last = l:first + match([strpart(a:before[l:first], l:col)] + a:before[l:first + 1 :], '^[^/]*(')
+    if match(a:before[l:from.line - 1 : l:last], '`') < 0
+      return []
+    endif
+  endif
+  let l:reader = s:reader(l:lines, a:header, a:last, s:words . '\|[.[:alnum:]_$`\\]\@<!' . a:name . '\>', ['\C' . a:name])
+  let [l:out, l:above] = [[], s:open_at(a:before, a:header)]
+  while 1
+    let l:word = s:next(l:reader)
+    if empty(l:word)
+      return l:out
+    elseif l:word ==# a:name
+      let l:at = s:place(a:before, a:header.uri, l:reader)
+      let [l:open, l:n] = [s:open_at(a:before, l:at), 0]
+      while l:n < min([len(l:above), len(l:open)]) && l:above[l:n].id == l:open[l:n].id && l:above[l:n].at == l:open[l:n].at
+        let l:n += 1
+      endwhile
+      if l:n < len(l:above) && get(l:open, l:n, {'id': 0}).id == l:above[l:n].id
+        " Below another header of the module.
+        continue
+      endif
+      let l:open = l:open[l:n :]
+      let l:list = s:reader(l:lines, l:at, a:last, s:list_words)
+      let l:split = 0
+      let l:word = s:next(l:list)
+      while l:word =~# '^\%(/[/*]\|\[\|`\%(ifn\=def\|els\|endif\)\)'
+        while l:word[0] ==# '[' && s:next(l:list) !~# '^\]\=$'
+        endwhile
+        let l:split = l:split || l:word[0] ==# '`'
+        let l:word = s:next(l:list)
+      endwhile
+      if l:word ==# '('
+        let l:at.col -= strlen(a:name)
+        call add(l:out, {'open': s:place(a:before, a:header.uri, l:list), 'in': l:open, 'split': l:split, 'lone': l:lone,
+              \ 'ways': map(s:words_before(a:before, a:header, l:at, l:open), 's:head(v:val.words)')})
+      endif
+    endif
+  endwhile
+endfunction
+
+" line without its strings and comments, as far as it shows them.
+function! s:code(line) abort
+  return substitute(substitute(a:line, '"\%(\\.\|[^"\\]\)*"\|/\*.\{-}\*/', '\=repeat(" ", strlen(submatch(0)))', 'g'), '//.*', '', '')
+endfunction
+
+" The place behind the last `;` in text that is not above start, else start.
+function! s:behind_item(text, start) abort
+  let l:n = len(a:text)
+  while l:n >= a:start.line
+    let l:col = strridx(s:code(a:text[l:n-1]), ';') + 1
+    if l:col && (l:n > a:start.line || l:col > a:start.col)
+      " (Not one in a comment of several lines, which the last `/*` or `*/` above it tells.)
+      let l:lines = slice(a:text, a:start.line - 1, l:n - 1) + [strpart(a:text[l:n-1], 0, l:col)]
+      let l:marks = matchstrlist(l:lines, '/\*\|\*/')
+      if empty(l:marks) || l:lines[l:marks[-1].idx] !~# s:open_comment
+        return {'line': l:n, 'col': l:col}
+      endif
+    endif
+    let l:n -= 1
+  endwhile
+  return a:start
+endfunction
+
+" The words between the last `;` and at, which the branches in are around, in each
+" configuration (words) and its conditions (if).  Not each choice of the branches with
+" each of another `ifdef: with one of them all are there.
+function! s:words_before(before, header, at, in) abort
+  let l:start = empty(a:in) ? a:header : a:in[-1].from
+  let l:text = slice(a:before, 0, a:at.line - 1) + [strpart(a:before[a:at.line-1], 0, a:at.col)]
+  let l:from = s:behind_item(l:text, l:start)
+  let l:ways = l:from is l:start && !empty(a:in) ? s:under(s:words_before(a:before, a:header, a:in[-1].above, a:in[:-2]), a:in[-1].if)
+        \ : [{'if': flattennew(map(copy(a:in), 'v:val.if')), 'words': []}]
+  let l:reader = s:reader(l:text, l:from, len(l:text), s:list_words)
+  " above: what stands above each open `ifdef; out: that with the text of its branches.
+  let [l:open, l:above, l:out] = [[], [], []]
+  while 1
+    let l:word = s:next(l:reader)
+    if empty(l:word)
+      return l:ways
+    elseif l:word =~# '^/[/*]'
+      continue
+    elseif l:word =~# '^`ifn\=def\>'
+      call add(l:above, l:ways)
+      call add(l:out, [])
+      call s:branch(l:open, l:word)
+      let l:ways = s:under(l:above[-1], l:open[-1].if)
+    elseif l:word !~# '^`\%(els\|endif\)'
+      call map(l:ways, {_, way -> extend(way, {'words': way.words + (l:word =~# '.#$' ? [l:word[:-2], '#'] : [l:word])})})
+    elseif empty(l:open)
+      " Of an `ifdef that the last `;` stands in: another branch has not these words.
+      call map(l:ways, {_, way -> extend(way, {'words': empty(way.words) ? [] : ['`']})})
+    else
+      call add(l:out[-1], l:ways)
+      let l:else = l:open[-1].else
+      if l:word ==# '`endif'
+        call add(l:out[-1], l:open[-1].if ==# l:else ? [] : s:under(l:above[-1], l:else))
+        let l:ways = s:either(remove(l:above, -1), remove(l:out, -1))
+      else
+        let l:ways = l:word ==# '`else' ? s:under(l:above[-1], l:else) : s:under(l:above[-1], l:else + ['`ifdef' . l:word[6:]])
+      endif
+      call s:branch(l:open, l:word)
+    endif
+  endwhile
+endfunction
+
+" Those of ways that can be there under these conditions.  of: their place in ways.
+function! s:under(ways, conditions) abort
+  return filter(map(copy(a:ways), {n, way -> {'if': way.if + a:conditions, 'words': way.words, 'of': n}}),
+        \ '!s:never_both([a:ways[v:val.of]], [{"if": a:conditions}])')
+endfunction
+
+" The ways behind an `ifdef: branches has those of each branch, above those in front of it.
+function! s:either(above, branches) abort
+  let l:words = map(copy(a:branches), 'map(copy(v:val), "v:val.words")')
+  let l:same = len(a:above) == len(a:branches[0]) && empty(filter(copy(l:words), 'v:val !=# l:words[0]'))
+  let [l:out, l:seen] = [[], {}]
+  for l:branch in l:same ? a:branches[:0] : a:branches
+    for l:way in l:branch
+      " (All that one way of above has in this branch, of the others one is enough.)
+      if l:way.of == l:branch[0].of || !has_key(l:seen, l:way.of)
+        let l:seen[l:way.of] = 1
+        call add(l:out, {'if': l:same ? a:above[l:way.of].if : l:way.if, 'words': l:way.words, 'of': get(a:above[l:way.of], 'of', 0)})
+      endif
+    endfor
+  endfor
+  return l:out
+endfunction
+
+" The module (type) and the parameters (params), see s:params(), from the words in front of
+" the name of an instance.  type is ` when the words do not tell it.
+function! s:head(words) abort
+  let l:n = len(a:words) - 1
+  while l:n > 0 && a:words[l:n] ==# ','
+    " Behind another instance of the statement.
+    let l:n = s:bracket(a:words, l:n - 1) - 1
+    let l:n = (l:n > 0 && a:words[l:n] ==# ']' ? s:bracket(a:words, l:n) - 1 : l:n) - 1
+  endwhile
+  let l:from = l:n > 0 && a:words[l:n] ==# ')' ? s:bracket(a:words, l:n) : -1
+  if l:n < 0 || l:from >= 0 && l:from < 2
+    return {'type': '`', 'params': {}}
+  elseif l:from > 0 && a:words[l:from - 1] ==# '#'
+    return {'type': a:words[l:from - 2], 'params': s:params(a:words[l:from + 1 : l:n - 1])}
+  endif
+  return {'type': a:words[l:n], 'params': {}}
+endfunction
+
+" The text for each parameter from the words of `#( )`; '*': that of those without a name.
+function! s:params(words) abort
+  let [l:out, l:n] = [{}, 0]
+  while l:n < len(a:words)
+    if a:words[l:n] =~# '^\.\h' && get(a:words, l:n + 1, '') ==# '('
+      let [l:from, l:level] = [l:n, 0]
+      while l:n + 1 < len(a:words) && (l:n == l:from || l:level > 0)
+        let l:n += 1
+        let l:level += (a:words[l:n] =~# '^[([{]$') - (a:words[l:n] =~# '^[])}]$')
+      endwhile
+      let l:out[a:words[l:from][1:]] = s:joined(a:words[l:from + 2 : l:n - 1])
+    elseif a:words[l:n] !=# ',' || has_key(l:out, '*')
+      let l:out['*'] = get(l:out, '*', '') . ' ' . a:words[l:n]
+    endif
+    let l:n += 1
+  endwhile
+  return l:out
+endfunction
+
+" words as text, which is the same for any blanks between them.  (A ` alone stands for a
+" directive, see s:item().)
+function! s:joined(words) abort
+  return substitute(join(a:words), '[`[:alnum:]_]\@1<! \| \w\@!', '', 'g')
+endfunction
+
+" The place in words of the bracket that the one at n closes.
+function! s:bracket(words, n) abort
+  let [l:n, l:level] = [a:n, 0]
+  while l:n > 0
+    let l:level += (a:words[l:n] =~# '^[])}]$') - (a:words[l:n] =~# '^[([{]$')
+    if l:level <= 0
+      break
+    endif
+    let l:n -= 1
+  endwhile
+  return l:n
+endfunction
+
+" Whether at, where the list of an instance name opens, stands in a begin of the module:
+" that is another instance than the one of the same name outside of it.
+function! s:in_block(before, header, last, at) abort
+  let l:depth = 0
+  for [l:line, l:col, l:n] in s:once(function('s:blocks'), [a:before, a:header, a:last])
+    if l:line > a:at.line || l:line == a:at.line && l:col > a:at.col
+      break
+    endif
+    let l:depth = l:n
+  endfor
+  return l:depth > 0
+endfunction
+
+" How deep in begin the module is: [line, column, depth] of each change.
+function! s:blocks(before, header, last) abort
+  let [l:depth, l:above, l:out] = [0, [], []]
+  for l:one in matchstrlist(slice(s:bare(a:before), a:header.line - 1, a:last), s:block_words)
+    let l:word = l:one.text
+    if l:word ==# 'begin' || l:word ==# 'end'
+      let l:depth = max([0, l:depth + (l:word ==# 'begin' ? 1 : -1)])
+    elseif l:word =~# '^`ifn\=def\>'
+      call add(l:above, l:depth)
+    elseif l:word =~# '^`els' && !empty(l:above)
+      let l:depth = l:above[-1]
+    elseif l:word ==# '`endif' && !empty(l:above)
+      call remove(l:above, -1)
+    endif
+    if l:depth != (empty(l:out) ? 0 : l:out[-1][2])
+      call add(l:out, [a:header.line + l:one.idx, l:one.byteidx + strlen(l:word), l:depth])
+    endif
+  endfor
+  return l:out
+endfunction
+let s:block_words = '\%#=1\C"\%(\\.\|[^"\\]\)*"\|//.*\|/\*.\{-}\*/\|\\\S\+\|`\w\+\|[.$]\@<!\<\%(begin\|end\)\>'
+
+" The connections from at on, up to the end of the list (whole) or of the branch
+" it opens in: per port the net (names), v:null when that is not the same in every
+" configuration; those that stand in an `ifdef of their own (inside); and the place
+" behind the `endif of that branch (next).
+function! s:pins(before, at) abort
+  let l:reader = s:reader(a:before, a:at, len(a:before), s:list_words)
+  let [l:names, l:open, l:level, l:port, l:whole, l:inside, l:next] = [{}, [], 0, '', 0, {}, {}]
+  while 1
+    let l:word = s:next(l:reader)
+    if empty(l:word)
+      break
+    elseif !l:level && empty(l:open) && l:word =~# '^`\%(els\|endif\)'
+      let l:n = 1
+      while !empty(l:word) && l:n
+        let l:n -= l:word ==# '`endif'
+        let l:word = l:n ? s:next(l:reader) : l:word
+        let l:n += l:word =~# '^`ifn\=def\>'
+      endwhile
+      let l:next = empty(l:word) ? {} : s:place(a:before, a:at.uri, l:reader)
+      break
+    elseif l:word =~# '^/[/*]'
+      continue
+    elseif l:word =~# '^[])}]$'
+      let l:level -= 1
+      if l:level < 0
+        let l:whole = 1
+        break
+      elseif !l:level
+        let l:port = ''
+        continue
+      endif
+    elseif l:level
+      let l:level += l:word =~# '^[([{]$'
+    elseif l:word =~# '^[([{]$'
+      let l:level = 1
+      if !empty(l:port)
+        let l:names[l:port] = ''
+      endif
+      continue
+    elseif l:word =~# '^`ifn\=def\>'
+      call add(l:open, {'above': l:names, 'branches': []})
+      let l:names = {}
+    elseif l:word =~# '^`\%(els\|endif\)'
+      call add(l:open[-1].branches, l:names)
+      let l:names = {}
+      let l:open[-1].else = get(l:open[-1], 'else') || l:word ==# '`else'
+      if l:word ==# '`endif'
+        let l:last = remove(l:open, -1)
+        let l:here = s:same_nets(l:last.branches + (l:last.else ? [] : [{}]))
+        call extend(l:inside, l:here)
+        let l:names = extend(l:last.above, l:here)
+      endif
+    elseif l:word[0] ==# '.' || l:port ==# '.'
+      let l:port = l:word ==# '.' ? '.' : substitute(l:word, '^\.', '', '')
+      if l:port !=# '.'
+        let l:names[l:port] = l:port
+      endif
+    else
+      let l:port = ''
+    endif
+    if l:level && !empty(l:port)
+      let l:names[l:port] .= l:word
+    endif
+  endwhile
+  return {'names': l:names, 'whole': l:whole, 'inside': l:inside, 'next': l:next}
+endfunction
+
+" The ports of all branches, v:null for one that has not the same net in each.
+function! s:same_nets(branches) abort
+  let l:out = {}
+  for l:names in a:branches
+    for l:port in keys(l:names)
+      let l:out[l:port] = empty(filter(copy(a:branches), 'get(v:val, l:port, v:null) isnot l:names[l:port]')) ? l:names[l:port] : v:null
+    endfor
+  endfor
+  return l:out
+endfunction
+
+" The connections of a list that opens in one branch or more: s:pins() of its head and
+" of what stands behind each `endif that closes one of these branches, at most closes.
+function! s:parts(before, at, closes) abort
+  let l:out = [s:once(function('s:pins'), [a:before, a:at])]
+  while len(l:out) <= a:closes && !empty(l:out[-1].next)
+    call add(l:out, s:once(function('s:pins'), [a:before, l:out[-1].next]))
+  endwhile
+  return l:out
+endfunction
+
+" Whether what stands in the branches one and what stands in other exclude each other.
+function! s:never_both(one, other) abort
+  let l:there = flattennew(map(copy(a:other), 'v:val.if'))
+  return !empty(filter(flattennew(map(copy(a:one), 'v:val.if')),
+        \ {_, c -> index(l:there, c =~# '^`ifdef' ? '`ifndef' . c[6:] : '`ifdef' . c[7:]) >= 0}))
+endfunction
+
+" inst with what its other `ifdef branches have: off, the ports they connect; same, the
+" ports with one net in every configuration; twice, the connections of each complete
+" instance of the same name; head, per port that stands in the branches that its list
+" opens in the conditions of these; unlike, why nothing new can be right for each of its
+" heads; if, the conditions around the whole of it; differ, given, shaky and below, see
+" s:compare(); cut, whether synthesis leaves the instance out, and not the whole module.
+function! s:with_branches(before, data, inst) abort
+  let l:out = extend({'off': [], 'same': {}, 'twice': [], 'head': {}, 'unlike': '',
+        \ 'cut': s:cut(a:before, a:data.header, a:inst.open)}, a:inst)
+  " (The server does not tell a connection in an `ifdef of an `ifdef that is off.)
+  let l:if = match(a:before, '`ifn\=def\>', a:inst.open.line - 1)
+  if l:if >= 0 && l:if <= match(a:before, s:to_semicolon, a:inst.open.line - 1)
+    let l:now = map(copy(a:inst.bindings), 'v:val.name')
+    let l:inside = keys(s:once(function('s:pins'), [a:before, a:inst.open]).inside)
+    let l:out.off = uniq(sort(l:out.off + map(filter(l:inside, 'index(l:now, v:val) < 0'), '"." . v:val')))
+  endif
+  let l:in = s:open_at(a:before, a:inst.open)
+  let l:closes = empty(l:in) ? 0 : s:common(a:before, a:inst.open, len(a:before), s:list_words).closes
+  let l:out.if = flattennew(map(slice(l:in, 0, len(l:in) - l:closes), 'v:val.if'))
+  let l:heads = s:once(function('s:heads'), [a:before, a:data.header, a:data.endModule.line, split(a:inst.path, '\.')[-1]])
+  let l:own = filter(copy(l:heads), 'v:val.open.line == a:inst.open.line && v:val.open.col == a:inst.open.col')
+  let l:ways = empty(l:own) ? [] : copy(l:own[0].ways)
+  call s:compare(a:before, a:data.header, l:out, l:ways)
+  if !empty(filter(copy(l:heads), 'v:val.split'))
+    let l:out.unlike = ' has an `ifdef between its name and its list, connect each by hand'
+    return l:out
+  endif
+  if (empty(l:own) || l:own[0].lone) && empty(l:out.off)
+    return l:out
+  endif
+  let l:parts = s:parts(a:before, a:inst.open, l:closes)
+  let l:branches = [l:parts]
+  for l:head in empty(l:own) ? [] : filter(copy(l:heads), 'v:val isnot l:own[0]')
+    let l:there = s:once(function('s:pins'), [a:before, l:head.open])
+    let l:n = 0
+    while l:n < len(l:head.in) && l:n < len(l:own[0].in) && l:head.in[l:n] == l:own[0].in[l:n]
+      let l:n += 1
+    endwhile
+    if !l:there.whole && l:n < len(l:head.in) && l:n < len(l:own[0].in) && l:n >= len(l:own[0].in) - l:closes
+          \ && l:head.in[l:n].id == l:own[0].in[l:n].id
+      call add(l:branches, s:parts(a:before, l:head.open, len(l:head.in) - len(l:own[0].in) + l:closes))
+      let l:ways += l:head.ways
+    elseif l:n < len(l:head.in) && !empty(l:own[0].in) && (s:never_both(l:head.in, l:own[0].in)
+          \ || !s:in_block(a:before, a:data.header, a:data.endModule.line, l:head.open))
+      " (One of its name that can be there beside it is in a generate block.)
+      call add(l:out.twice, l:there.names)
+    endif
+  endfor
+  call s:compare(a:before, a:data.header, l:out, l:ways)
+  let l:out.same = s:same_nets(map(copy(l:branches), {_, parts -> s:merged(parts, 'names')}))
+  if l:closes && !empty(l:own)
+    for l:n in range(min([l:closes, len(l:parts)]))
+      let l:if = flattennew(map(l:own[0].in[-l:closes : -l:n - 1], 'v:val.if'))
+      call extend(l:out.head, map(copy(l:parts[l:n].names), 'l:if'))
+    endfor
+    " (The server names what other instances in these branches connect too.)
+    let l:off = filter(keys(s:merged(l:parts, 'inside')), 'index(l:out.off, "." . v:val) >= 0')
+    for l:part in filter(flattennew(l:branches[1:]), {_, p -> indexof(l:parts, {_, own -> own is p}) < 0})
+      let l:off += keys(l:part.names)
+    endfor
+    let l:out.off = map(uniq(sort(l:off)), '"." . v:val')
+  endif
+  return l:out
+endfunction
+
+" Sets what in inst is not the same in the ways its head can be: unlike; differ, the
+" parameters with the instance that they are given to ('*' for those without a name).
+" given has all the texts for each; shaky, for each the names in them that do not mean
+" the same in every configuration; below, whether a defparam goes further down.
+function! s:compare(before, header, inst, ways) abort
+  let l:who = split(a:inst.path, '\.')[-1]
+  if !empty(filter(copy(a:ways), 'v:val.type ==# "`" || v:val.type !=# a:ways[0].type'))
+        \ || !empty(a:ways) && a:ways[0].type[0] ==# '`' && s:is_shaky(a:before, a:header, a:ways[0].type . '?', a:inst.if)
+    let a:inst.unlike = ' is another module in another `ifdef branch, connect each by hand'
+  endif
+  call extend(a:inst, {'differ': {}, 'given': {}, 'shaky': {}, 'below': ''})
+  for l:way in empty(a:ways) ? [{'params': s:overrides(a:inst)}] : a:ways
+    for [l:name, l:text] in items(l:way.params)
+      let a:inst.given[l:name] = get(a:inst.given, l:name, []) + [l:text]
+      if !empty(filter(copy(a:ways), 'get(v:val.params, l:name, v:null) isnot# l:text'))
+        let a:inst.differ[l:name] = l:who
+      endif
+    endfor
+  endfor
+  let l:in = s:scope(a:before, a:header)
+  for l:one in get(l:in.items, 'defparam', [])
+    let l:path = split(substitute(l:one.path, '\[[^]]*\]', '', 'g'), '\.')
+    let l:known = l:one.path !~# '[`\\]'
+    if l:known && index(l:path, l:who) < 0
+      continue
+    endif
+    let l:name = l:known && len(l:path) == 2 && l:path[0] ==# l:who ? l:path[1] : '*'
+    let a:inst.given[l:name] = get(a:inst.given, l:name, []) + [l:one.text]
+    if !s:always(l:in, l:one)
+      let a:inst.differ[l:name] = l:who
+    endif
+    if l:name ==# '*' && (has_key(a:inst.differ, '*') || !empty(s:names(l:one.text)))
+      let a:inst.below = l:who
+    endif
+  endfor
+  for [l:name, l:texts] in items(a:inst.given)
+    let l:names = filter(flattennew(map(copy(l:texts), 's:names(v:val)')), 's:is_shaky(a:before, a:header, v:val, a:inst.if)')
+    if !empty(l:names)
+      let a:inst.shaky[l:name] = l:names
+    endif
+  endfor
+endfunction
+
+function! s:overrides(inst) abort
+  let l:out = {}
+  for l:p in filter(copy(a:inst.params), '!empty(v:val.override)')
+    let l:out[l:p.name] = l:p.override
+  endfor
+  return l:out
+endfunction
+
+" What the module of inst gives on to the instance child in it.
+function! s:hand_down(before, inst, child) abort
+  if !empty(a:inst.below)
+    call extend(a:child, {'below': a:inst.below, 'differ': extend({'*': a:inst.below}, a:child.differ)})
+  endif
+  " (What is shaky in the child from here on is so in the topmost instance, by.)
+  let [l:own, a:child.shaky, a:child.by] = [a:child.shaky, {}, get(a:inst, 'by', split(a:inst.path, '\.')[-1])]
+  for [l:name, l:texts] in items(a:child.given)
+    let l:who = s:depends(a:before, a:inst, a:inst.differ, join(l:texts))
+    call extend(a:child.differ, empty(l:who) ? {} : {l:name: l:who}, 'keep')
+    for [l:from, l:names] in items(a:inst.shaky)
+      if !empty(s:depends(a:before, a:inst, {l:from: '?'}, join(l:texts)))
+        let a:child.shaky[l:name] = get(a:child.shaky, l:name, []) + l:names
+      endif
+    endfor
+  endfor
+  " (No port above can be written with a name from in here.)
+  call extend(a:child.differ, map(l:own, {-> split(a:child.path, '\.')[-1]}), 'keep')
+endfunction
+
+" '' when the text of a type or a value in the module of inst is proved to be the same
+" for any value of the parameters in differ, else the instance that these belong to.
+" Proved are constants, `pkg::name`, a parameter that is not in differ and a localparam
+" or a type of the module, when what these are made from is proved too.
+function! s:depends(before, inst, differ, text) abort
+  let [l:todo, l:seen] = [empty(a:differ) ? [] : s:names(a:text), {}]
+  while !empty(l:todo)
+    let l:word = remove(l:todo, 0)
+    let l:name = substitute(l:word, '@$', '', '')
+    let l:one = s:once(function('s:of_module'), [a:before, a:inst.module, l:name])
+    if has_key(l:seen, l:name) || empty(l:one) && l:name !=# l:word
+      continue
+    endif
+    let l:seen[l:name] = 1
+    if empty(l:one) || l:one.label || has_key(a:differ, l:name) || has_key(a:differ, '*') && indexof(a:inst.params, 'v:val.name ==# l:name') >= 0
+      return get(a:differ, l:name, get(a:differ, '*', values(a:differ)[0]))
+    endif
+    let l:todo += s:names(s:is_given(a:inst, l:name) ? l:one.type : l:one.text)
+  endwhile
+  return ''
+endfunction
+
+function! s:is_given(inst, name) abort
+  return (has_key(a:inst.given, a:name) || has_key(a:inst.given, '*')) && indexof(a:inst.params, 'v:val.name ==# a:name') >= 0
+endfunction
+
+" The name in text that the module of inst itself declares in another way in another
+" `ifdef branch, else ''.
+function! s:own_split(before, inst, text) abort
+  let [l:todo, l:seen] = [s:names(a:text), {}]
+  if empty(filter(copy(s:once(function('s:modules'), [a:before, a:inst.module])), 'v:val[1].touched || v:val[2].touched'))
+    return ''
+  endif
+  while !empty(l:todo)
+    let l:name = remove(l:todo, 0)
+    let l:one = has_key(l:seen, l:name) || s:is_given(a:inst, l:name) ? {} : s:once(function('s:of_module'), [a:before, a:inst.module, l:name])
+    let l:seen[l:name] = 1
+    if get(l:one, 'split')
+      return l:name
+    endif
+    let l:todo += get(l:one, 'label', 1) ? [] : s:names(l:one.text)
+  endwhile
+  return ''
+endfunction
+
+" Why the width of a port of inst is not the same in each configuration, else ''.  What
+" the wire (width) is written with may be another value there.
+function! s:other_width(before, inst, port, width) abort
+  let l:kept = split(a:width.text, '\W\+')
+  let l:shaky = filter(copy(a:inst.shaky), {_, names -> indexof(names, {_, n -> index(l:kept, n) < 0}) >= 0})
+  let l:who = s:depends(a:before, a:inst, extend(map(l:shaky, {-> get(a:inst, 'by', split(a:inst.path, '\.')[-1])}), a:inst.differ), a:port.decl)
+  if !empty(l:who)
+    return l:who . ' has other parameters in another `ifdef branch, connect each by hand'
+  endif
+  let l:own = s:own_split(a:before, a:inst, a:port.decl)
+  return empty(l:own) ? '' : split(a:inst.path, '\.')[-1] . ' has another ' . l:own . ' in another `ifdef branch of its module, connect each by hand'
+endfunction
+
+" The names in a type or a value, `pkg::name` as `pkg@`; ` when it has something else.
+function! s:names(text) abort
+  " (The name in front of a `;` of a struct is that of a member.)
+  let l:text = a:text =~# '\C\<\%(struct\|union\)\>' && a:text !~# '\C\<endfunction\>' ? substitute(a:text, '\h\w*\ze\%(\[[^]]*\]\)*;', '', 'g') : a:text
+  let l:out = map(matchstrlist([l:text], '\C"\%(\\.\|[^"\\]\)*"\|''\s*[sS]\=[bodhBODH]\s*[[:alnum:]_?]\+\|\.\s*\h[[:alnum:]_$]*\|[$[:digit:]][[:alnum:]_$.]*\|'
+        \ . '\h[[:alnum:]_$]*\%(\_s*::\_s*\h[[:alnum:]_$]*\)*\|::\|\\\S\+\|`\w*'), 'v:val.text')
+  return uniq(sort(filter(map(l:out, {_, w -> w ==# '::' ? '`' : w =~# '::' ? matchstr(w, '^[[:alnum:]_$]*') . '@' : substitute(s:plain_name(w), '^\\.*', '`', '')}),
+        \ 'v:val =~# "^[[:alpha:]_`]" && index(s:type_words, v:val) < 0')))
+endfunction
+let s:type_words = split('localparam parameter typedef logic reg wire tri var bit byte int integer shortint longint time signed unsigned struct union enum packed type if else for foreach while do repeat break continue return case casez casex endcase default unique priority inside begin end function endfunction automatic static void const input output inout ref')
+
+" `\name ` is the same as `name`.
+function! s:plain_name(word) abort
+  return substitute(a:word, '^\\\(\h\w*\)$', '\1', '')
+endfunction
+
+" What name is in the module, see s:item(), {} when it is not declared there.  When it is
+" not the same in every configuration its text is ` and label is set; split when that is
+" because of several texts.
+function! s:declared(before, in, name) abort
+  let l:all = filter(copy(s:items(a:in, a:name)), '!s:never_both([v:val], [a:in])')
+  if !empty(l:all) && !empty(a:in.name)
+    if !has_key(a:in, 'begin')
+      let l:n = match(a:before, '\C\<begin\>', a:in.from.line - 1)
+      let a:in.begin = l:n < 0 ? v:numbermax : l:n + 1
+    endif
+    call filter(l:all, 'v:val.at.line < a:in.begin || !s:in_block(a:before, a:in.from, a:in.to, v:val.at)')
+  endif
+  if empty(l:all)
+    return {}
+  endif
+  let l:split = l:all[0].text =~# '`\%(\W\|$\)' || !empty(filter(copy(l:all), 'v:val.text !=# l:all[0].text'))
+  return l:split || len(l:all) == 1 && !s:always(a:in, l:all[0]) ? extend({'text': '`', 'label': 1, 'split': l:split}, l:all[0], 'keep') : l:all[0]
+endfunction
+
+" Whether a declaration is there in each configuration that has the module.
+function! s:always(in, one) abort
+  return empty(filter(copy(a:one.if), 'index(a:in.if, v:val) < 0'))
+endfunction
+
+" The same for a module by its name, in any file.
+function! s:of_module(before, module, name) abort
+  let l:all = []
+  for [l:text, l:in, l:outside] in s:once(function('s:modules'), [a:before, a:module])
+    let l:one = s:declared(l:text, l:in, a:name)
+    if empty(l:one) && a:name[0] !=# '`' && !has_key(l:in.items, '*')
+      " (One of the file itself, when that is made from no other name.)
+      let l:one = s:declared(l:text, extend({'if': l:in.if}, l:outside, 'keep'), a:name)
+      let l:one = empty(l:one) || s:names(l:one.text) !=# (l:one.text =~# '\<' . a:name . '$' ? [a:name] : []) ? {} : l:one
+    endif
+    call add(l:all, l:one)
+  endfor
+  return empty(l:all) || !empty(filter(copy(l:all), 'empty(v:val) || v:val.text !=# l:all[0].text')) ? {} : l:all[0]
+endfunction
+
+" The modules or packages of this name that the server knows, each [text of its file,
+" scope, that of the file].
+function! s:modules(before, module) abort
+  let l:reply = cavim#lsp#rpc('workspace/symbol', {'query': a:module}, {'handleError': 0})
+  let l:found = get(l:reply, 'result', [])
+  let l:found = type(l:found) == v:t_list ? filter(copy(l:found), '(v:val.kind == 2 || v:val.kind == 4) && v:val.name ==# a:module') : []
+  let l:out = []
+  for l:file in uniq(sort(map(l:found, 'cavim#lsp#fname_from_uri(v:val.location.uri)')))
+    let l:bnr = cavim#lsp#file_bufnr(l:file)
+    let l:lines = l:bnr > 0 && bufloaded(l:bnr) ? getbufline(l:bnr, 1, '$') : filereadable(l:file) ? cavim#lsp#file_lines(l:file) : []
+    let l:lines = l:lines ==# a:before ? a:before : l:lines
+    let l:all = s:once(function('s:scopes'), [l:lines])
+    let l:out += map(filter(l:all[1:], 'v:val.name ==# a:module'), '[l:lines, v:val, l:all[0]]')
+  endfor
+  return l:out
+endfunction
+
+" Whether a name is not proved to mean the same in every configuration that has the
+" conditions if in the module with this header.  Proved are, in a file with `ifdef, what
+" the module or the file declares once and outside of them, `pkg::name` and a name from a
+" package that is always imported, when what these are made from is proved too.  (What
+" only an `include can have, and a macro that the file does not define, count as the same.)
+function! s:is_shaky(before, header, name, if) abort
+  return s:once(function('s:read_shaky'), [a:before, a:header, a:name, a:if])
+endfunction
+
+function! s:read_shaky(before, header, name, if) abort
+  let [l:in, l:outside] = [s:scope(a:before, a:header), s:once(function('s:scopes'), [a:before])[0]]
+  if !l:in.touched && !l:outside.touched
+    return 0
+  endif
+  let [l:in, l:outside] = map([l:in, l:outside], {_, v -> extend({'if': l:in.if + a:if}, v, 'keep')})
+  let l:all = get(l:in.items, '*', []) + get(l:outside.items, '*', [])
+  let l:some = filter(copy(l:all), '!s:always(l:in, v:val) && !s:never_both([v:val], [l:in])')
+  let l:all = filter(copy(l:all), 's:always(l:in, v:val)')
+  let [l:todo, l:seen] = [[a:name], {}]
+  while !empty(l:todo)
+    let l:word = remove(l:todo, 0)
+    let l:name = substitute(l:word, '[@?]$', '', '')
+    if has_key(l:seen, l:word)
+      continue
+    endif
+    let l:seen[l:word] = 1
+    let l:one = s:declared(a:before, l:in, l:name)
+    let l:one = empty(l:one) ? s:declared(a:before, l:outside, l:name) : l:one
+    if !empty(l:one)
+      if l:one.text ==# '`' || l:in.lost || l:word =~# '@$'
+        return 1
+      endif
+      " (A macro in front of an instance has the name of its module.)
+      let l:todo += l:word =~# '^`.*?$' ? map(s:names(l:one.text), 'v:val =~# "\\w$" ? v:val . "?" : v:val') : get(l:one, 'names', s:names(l:one.text))
+    elseif l:name ==# '`' || l:name =~# '^\h' && (l:word =~# '?$' ? indexof(l:some, 's:brings(a:before, v:val, l:name)') >= 0
+          \ : l:word ==# l:name && indexof(l:all, 's:brings(a:before, v:val, l:name) == 1') < 0)
+      let l:type = l:word ==# l:name && !l:in.lost ? s:net_type(a:before, l:in, l:name) : ''
+      if empty(l:type)
+        return 1
+      endif
+      let l:todo += s:names(l:type)
+    endif
+  endwhile
+  return 0
+endfunction
+
+" The type text of a net or port of the module that one line declares, outside of any `ifdef
+" and with a keyword or `pkg::type` in front; else ''.  Refused too when another line may
+" declare the name.
+function! s:net_type(before, in, name) abort
+  let l:lines = map(slice(a:in.lines, a:in.first - 1, a:in.to), 's:code(v:val)')
+  let l:may = '\C\%(^\|,\|\%(\<\%(assign\|return\|else\|begin\)\)\@10<!\w\@<=\s\+\|[])}]\)\s*\<' . a:name . '\>\s*\%(\[[^]]*\]\s*\)*\%([;,=()]\|$\)'
+  let l:n = match(l:lines, l:may)
+  if l:n < 0 || match(l:lines, l:may, l:n + 1) >= 0 || !s:always(a:in, {'if': flattennew(map(copy(s:open_at(a:before, {'line': a:in.first + l:n, 'col': 0})), 'v:val.if'))})
+    return ''
+  endif
+  let l:found = matchlist(l:lines[l:n], '\C\%(^\|[(;,]\)\s*\(\%(' . s:net_words . '\)\%([^][(){}=,;`]\|\[[^]`]*\]\)*\)\<' . a:name . '\>\s*\(\%(\[[^]`]*\]\s*\)*\)\([;,=)]\|$\)')
+  return empty(l:found) || empty(l:found[3]) && get(l:lines, l:n + 1, '') !~# '^\s*[),;]' ? '' : l:found[1] . l:found[2]
+endfunction
+let s:net_words = '\%(input\|output\|inout\|wire\|tri\|logic\|reg\|bit\|var\|byte\|int\|integer\)\>\|\h\w*\s*::'
+
+" Whether an import of all names or an `include has this one: 2 when that is not known, as
+" for a macro.  (The text may declare a name that an `include would have to have.)
+function! s:brings(before, import, name) abort
+  if a:import.text ==# '`include'
+    let l:lines = s:bare(a:before)
+    let l:there = '\C\%(^\|,\|\w\s\|[])}]\)\s*' . a:name . '\>'
+    let l:n = match(l:lines, l:there)
+    while l:n >= 0 && s:code(l:lines[l:n]) !~# l:there
+      let l:n = match(l:lines, l:there, l:n + 1)
+    endwhile
+    return l:n < 0 ? 1 : 2
+  endif
+  let l:found = s:once(function('s:modules'), [a:before, matchstr(a:import.text, '^\h\w*\ze::')])
+  return indexof(l:found, {_, v -> !empty(s:items(v[1], a:name))}) >= 0 ? 1
+        \ : empty(l:found) || indexof(l:found, {_, v -> indexof(get(v[1].items, '*', []), 'v:val.text[0] ==# "`"') >= 0}) >= 0 ? 2 : 0
+endfunction
+
+" The text without comments and strings of several lines, see s:blanked().
+function! s:bare(before) abort
+  return s:once(function('s:scopes'), [a:before])[0].lines
+endfunction
+
+" The scope of the module whose header ends at header.
+function! s:scope(before, header) abort
+  let l:found = filter(s:once(function('s:scopes'), [a:before])[1:], 'v:val.from.line <= a:header.line && a:header.line <= v:val.to')
+  return empty(l:found) ? s:new_scope('', a:header, a:before, []) : l:found[-1]
+endfunction
+
+" name; from and to, its last line; the conditions around it (if); the places of the
+" declarations in it (decls) and what these declare, as far as somebody asked for the name
+" (items, asked), see s:item(); how many `ifdef begin in it (touched); whether the end of a
+" function in it was not found (lost).
+function! s:new_scope(name, from, lines, if) abort
+  return {'name': a:name, 'from': a:from, 'first': a:from.line, 'to': len(a:lines), 'if': a:if, 'lines': a:lines,
+        \ 'decls': [], 'items': {}, 'asked': {}, 'touched': 0, 'lost': 0}
+endfunction
+
+" text without what goes on from one line to the next, a comment or a string: all the rest
+" stays at its place.
+function! s:blanked(text) abort
+  let [l:out, l:n] = [copy(a:text), match(a:text, '/\*\|\\$')]
+  while l:n >= 0
+    let [l:open, l:col, l:_] = matchstrpos(l:out[l:n], s:goes_on)
+    if l:col < 0
+      let l:n = match(l:out, '/\*\|\\$', l:n + 1)
+      continue
+    endif
+    let l:close = l:open[0] ==# '"' ? '^\%(\\.\|[^"\\]\)*"' : '\*/'
+    let l:last = match(l:out, l:close, l:n + 1)
+    let l:last = l:last < 0 ? len(l:out) - 1 : l:last
+    " (A `define goes on behind its string.)
+    let l:rest = l:open[0] ==# '"' ? '\' : ''
+    let l:out[l:n] = strpart(l:out[l:n], 0, l:col) . (l:open[0] ==# '"' ? '""\' : '')
+    for l:i in range(l:n + 1, l:last - 1)
+      let l:out[l:i] = l:rest
+    endfor
+    if l:last > l:n
+      let l:col = matchend(l:out[l:last], l:close)
+      let l:out[l:last] = l:col < 0 ? '' : repeat(' ', l:col) . strpart(l:out[l:last], l:col)
+    endif
+    let l:n = match(l:out, '/\*\|\\$', l:last > l:n ? l:last : l:n + 1)
+  endwhile
+  return l:out
+endfunction
+let s:goes_on = '^\%([^"/\\]\|"\%(\\.\|[^"\\]\)*"\|/\*.\{-}\*/\|/[*/]\@!\|\\\S*\)*\zs\%(/\*\%(.*\*/\)\@!.*\|"\%(\\.\|[^"\\]\)*\\$\)'
+
+" The modules, packages and interfaces in a text, see s:new_scope(), the first one for what
+" stands outside of them, which has the branches that are open behind each directive too
+" (branches).  Not what stands in a class, a function or a task.
+function! s:scopes(before) abort
+  let l:lines = s:blanked(a:before)
+  let l:outside = extend(s:new_scope('', {'uri': '', 'line': 1, 'col': 0}, l:lines, []), {'branches': [{'line': 0, 'col': 0, 'open': []}]})
+  let [l:out, l:in, l:open, l:skip, l:to] = [[l:outside], l:outside, [], {}, {'line': 0, 'col': 0}]
+  for l:one in matchstrlist(l:lines, s:scope_words)
+    let l:word = l:one.text
+    let l:at = {'uri': '', 'line': l:one.idx + 1, 'col': l:one.byteidx + strlen(l:word)}
+    " (Vim goes through all lines of an :if, so the words that a file has most of leave first.)
+    if has_key(s:declares_one, l:word) && empty(l:skip) && l:at.line > l:to.line
+      call add(l:in.decls, {'word': l:word, 'at': l:at, 'open': copy(l:open)})
+      continue
+    elseif l:word =~# '^`\%(ifn\=def\|els\|endif\)'
+      let l:last = get(l:open, -1, {})
+      let l:in.touched += l:word =~# '^`if' || l:word =~# '^`els' && has_key(l:last, 'guard')
+      let l:above = l:word =~# '^`if' ? {'line': l:at.line, 'col': l:one.byteidx} : get(l:last, 'above', {})
+      call s:branch(l:open, l:word)
+      if !empty(l:open) && l:word !=# '`endif'
+        call extend(l:open[-1], {'above': l:above, 'from': l:at})
+      endif
+      call add(l:outside.branches, {'line': l:at.line, 'col': l:at.col, 'open': copy(l:open)})
+      if !empty(get(l:skip, 'branch', [])) && indexof(l:open, '[v:val.id, v:val.at] == l:skip.branch') < 0
+        " (What has no end in its branch.)
+        let l:skip = {}
+      endif
+      continue
+    endif
+    if l:word =~# '^\%(["\\]\|//\|/\*\)' || l:at.line < l:to.line || l:at.line == l:to.line && l:at.col <= l:to.col
+      continue
+    elseif l:word =~# '^`define\>'
+      while l:word =~# '\\$' && l:at.line < len(l:lines)
+        let l:word = l:word[:-2] . ' ' . l:lines[l:at.line]
+        let l:at.line += 1
+      endwhile
+      let l:to = extend({'col': strlen(l:lines[l:at.line - 1])}, l:at, 'keep')
+      let [l:name, l:text] = matchlist(l:word, '^`define\s\+\(\w*\)\(.*\)')[1:2]
+      let l:text = substitute(l:text, '//.*\|/\*.\{-}\*/', ' ', 'g')
+      call s:add(l:outside, '`' . l:name, {'text': l:text, 'label': 0}, l:open, l:outside.from)
+      if l:in is l:outside && l:text !~# '\S' && get(l:open, -1, {'if': []}).if ==# ['`ifndef ' . l:name]
+        " (A file that is read once.)
+        let l:open[-1].guard = 1
+        let l:in.touched -= 1
+      endif
+    elseif l:word =~# '^end\%(module\|interface\|package\|program\)$'
+      let [l:in.lost, l:skip] = [l:in.lost || !empty(l:skip), {}]
+      let l:n = len(l:out) - 1
+      while l:n > 0 && l:out[l:n].decls is l:in.decls
+        let l:out[l:n].to = l:at.line
+        let l:n -= 1
+      endwhile
+      let l:in = l:outside
+    elseif !empty(l:skip)
+      if l:word ==# l:skip.end
+        let l:skip.of.last = l:at.line
+        let l:skip = {}
+      endif
+    elseif l:word[0] ==# '`'
+      if l:word ==# '`include' || indexof(get(l:outside.items, l:word, []), {_, v -> v.text =~# '\C\<' . s:declares . '\>'}) >= 0
+        " (Which names it declares is not told.)
+        call s:add(l:in, '*', {'text': l:word ==# '`include' ? l:word : '`', 'label': 1}, l:open, l:at)
+      endif
+    elseif l:word =~# '^\%(import\|export\|defparam\)$'
+      let l:to = s:item(l:in, {'word': l:word, 'at': l:at, 'open': copy(l:open)})
+    elseif has_key(s:declares_one, l:word)
+      call add(l:in.decls, {'word': l:word, 'at': l:at, 'open': copy(l:open)})
+    elseif l:word =~# '^\%(\%(macro\)\=module\|interface\|package\|program\)$'
+      if l:word ==# 'interface' && (l:in isnot l:outside || s:until(l:lines, l:at) =~# '\C\<virtual\s\+interface$'
+            \ || strpart(l:lines[l:one.idx], l:at.col) =~# '^\s\+class\>')
+        continue
+      endif
+      let l:in = s:module(l:lines, l:at, l:open, l:in)
+      call add(l:out, l:in)
+    elseif l:word !~# '^end' && s:until(l:lines, l:at) !~# '\C\<\%(with\|extern\|pure\)\s\+\%(virtual\s\+\)\=\%(function\|task\)$\|\<typedef\s\+\%(interface\s\+\)\=class$'
+      let l:skip = {'end': 'end' . l:word, 'of': {'word': l:word, 'at': l:at, 'open': copy(l:open)},
+            \ 'branch': empty(l:open) ? [] : [l:open[-1].id, l:open[-1].at]}
+      call add(l:in.decls, l:skip.of)
+    endif
+  endfor
+  return l:out
+endfunction
+let s:declares_one = {'localparam': 1, 'parameter': 1, 'typedef': 1, 'enum': 1}
+let s:declares = '\%(localparam\|parameter\|typedef\|enum\|import\|export\|defparam\)'
+let s:scope_words = '\%#=1\C"\%(\\.\|[^"\\]\)*"\|//.*\|/\*.\{-}\*/\|\\\S\+\|`define\>.*\|`\%(ifn\=def\|elsif\)\s\+\w\+\|`\w\+\|\<\%('
+      \ . '\%(end\)\=\%(module\|interface\|package\|program\|class\|function\|task\)\|macromodule\|' . s:declares . '\)\>'
+let s:item_words = s:words . '\|\h[[:alnum:]_$]*\%(\s*::\s*\h[[:alnum:]_$]*\)*\|[=!<>]=\+\|[$.[:digit:]''][[:alnum:]_$.]\+\|[^[:space:]]'
+
+" The text up to at with the words in front of it on the lines above.
+function! s:until(lines, at) abort
+  return join(map(slice(a:lines, max([0, a:at.line - 4]), a:at.line - 1), 's:code(v:val)') + [strpart(a:lines[a:at.line - 1], 0, a:at.col)])
+endfunction
+
+" The scope that the keyword before at begins.  in: that before it, which goes on when it
+" is the same module with another header.
+function! s:module(lines, at, open, in) abort
+  let l:reader = s:reader(a:lines, a:at, len(a:lines), s:item_words)
+  let l:name = s:next(l:reader)
+  while l:name =~# '^\%(/[/*]\|automatic$\|static$\)'
+    let l:name = s:next(l:reader)
+  endwhile
+  let l:out = s:new_scope(s:plain_name(l:name), a:at, a:lines, flattennew(map(copy(a:open), 'v:val.if')))
+  if !empty(a:in.name) && a:in.name ==# l:out.name
+    let l:out = extend({'from': a:at, 'if': l:out.if}, a:in, 'keep')
+  endif
+  let [l:word, l:import] = [s:next(l:reader), 0]
+  while l:word =~# '^\%(/[/*]\|`\)' || l:word ==# 'import' || l:import
+    let l:import = l:word ==# 'import' || l:import && l:word !~# '^;\=$'
+    let l:word = s:next(l:reader)
+  endwhile
+  if l:word ==# '#' && s:next(l:reader) ==# '('
+    " (The first parameters may have no keyword.)
+    call add(l:out.decls, {'word': 'parameter', 'at': s:place(a:lines, '', l:reader), 'open': copy(a:open)})
+  endif
+  return l:out
+endfunction
+
+function! s:add(in, name, one, open, at) abort
+  let a:in.items[a:name] = get(a:in.items, a:name, []) + [extend(a:one, {'if': flattennew(map(copy(a:open), 'v:val.if')), 'at': a:at, 'line': a:at.line}, 'keep')]
+endfunction
+
+" All declarations of name in the scope, see s:item().  Only those are read that may have
+" the name: a file can have thousands that nobody asks for.
+function! s:items(in, name) abort
+  let l:there = '\C\<' . a:name . '\>'
+  let l:n = has_key(a:in.asked, a:name) || a:name !~# '^\h' ? -1 : match(a:in.lines, l:there, a:in.first - 1)
+  let a:in.asked[a:name] = 1
+  while l:n >= 0 && l:n < a:in.to
+    if a:in.lines[l:n] =~# '\%(^\|[[:alnum:]_$)}\],{/\\]\)\s*' . l:there
+      call s:read_items(a:in, l:n + 1)
+    endif
+    let l:n = match(a:in.lines, l:there, l:n + 1)
+  endwhile
+  return get(a:in.items, a:name, [])
+endfunction
+
+" Reads the declarations that begin in this line and the last one above it.
+function! s:read_items(in, line) abort
+  if has_key(a:in.asked, a:line)
+    return
+  endif
+  let a:in.asked[a:line] = 1
+  let [l:n, l:to] = [0, len(a:in.decls)]
+  while l:n < l:to
+    let l:mid = (l:n + l:to) / 2
+    let [l:n, l:to] = a:in.decls[l:mid].at.line > a:line ? [l:n, l:mid] : [l:mid + 1, l:to]
+  endwhile
+  let l:from = l:n - 1
+  while l:from > 0 && (a:in.decls[l:from].at.line == a:line || a:in.decls[l:from].word ==# 'enum')
+    let l:from -= 1
+  endwhile
+  let l:end = {'line': 0, 'col': 0}
+  for l:one in l:from < 0 ? [] : a:in.decls[l:from : l:n - 1]
+    if !has_key(l:one, 'end') && l:one.word =~# 'param' && l:one.at.line < a:line
+      " (A table can be long.)
+      let l:last = strpart(a:in.lines[l:one.at.line - 1], l:one.at.col) =~# s:to_semicolon ? l:one.at.line : match(a:in.lines, s:to_semicolon, l:one.at.line) + 1
+      if l:last && l:last < a:line
+        continue
+      endif
+    endif
+    if !has_key(l:one, 'end')
+      " (An enum in a typedef is read with that.)
+      let l:inside = l:one.at.line < l:end.line || l:one.at.line == l:end.line && l:one.at.col < l:end.col
+      let l:one.end = l:inside ? l:end : s:item(a:in, l:one)
+    endif
+    let l:end = l:one.end
+  endfor
+endfunction
+
+" Adds what the declaration decl, the place at behind its keyword word in the branches
+" open, declares in the scope in, for each name: its text, that of its type alone (type),
+" whether it is no more than a label of an enum, an import, a function or a class (label),
+" the conditions around it (if), the place of the keyword (at) and the line of its `=`.
+" Imports of all names are '*', all defparams 'defparam' with their path.  Answers where
+" it ends.
+function! s:item(in, decl) abort
+  let [l:keyword, l:at] = [a:decl.word, a:decl.at]
+  if l:keyword =~# '^\%(function\|task\|class\)$'
+    return s:routine(a:in, a:decl)
+  endif
+  let l:reader = s:reader(a:in.lines, l:at, len(a:in.lines), s:item_words)
+  let [l:open, l:type, l:level, l:cut] = [copy(a:decl.open), [], 0, 0]
+  let [l:piece, l:name, l:equal, l:labels, l:if] = [[], -1, -1, [], []]
+  while 1
+    let l:word = s:next(l:reader)
+    if l:word =~# '^/[/*]'
+      continue
+    elseif l:word =~# '^`\%(ifn\=def\|els\|endif\)'
+      " In the middle of it: the text is not told.
+      call s:branch(l:open, l:word)
+      let l:cut = !empty(l:piece)
+      continue
+    endif
+    let l:last = empty(l:word) || !l:level && l:word =~# '^\%([])};]\|localparam\|parameter\)$'
+    if l:last || !l:level && l:word ==# ','
+      let l:text = s:joined(l:piece)
+      let l:one = {'text': l:text, 'type': l:text, 'label': 0, 'line': l:equal < 0 ? l:at.line : l:line}
+      for l:label in l:labels
+        call s:add(a:in, l:label, extend({'label': 1}, l:one, 'keep'), l:if, l:at)
+      endfor
+      if l:keyword =~# '^\%(im\|ex\)port$' && !empty(l:piece) && l:piece[0][0] !=# '"'
+        call s:add(a:in, l:keyword ==# 'export' ? '*' : matchstr(l:text, '\%(\h\w*\|\*\)$'), extend({'text': l:keyword ==# 'export' ? '`' : l:text, 'label': 1}, l:one, 'keep'), l:if, l:at)
+      elseif l:keyword ==# 'defparam' && l:equal > 0
+        call s:add(a:in, l:keyword, extend({'text': s:joined(l:piece[l:equal + 1 :]), 'path': join(l:piece[: l:equal - 1], '')}, l:one, 'keep'), l:if, l:at)
+      elseif l:keyword ==# 'typedef' && l:name >= 0
+        call s:add(a:in, l:piece[l:name], l:one, l:if, l:at)
+      elseif l:keyword =~# 'param' && l:name >= 0
+        let l:type = l:name > 0 ? l:piece[: l:name - 1] : l:type
+        let l:one.text = s:joined(l:type + l:piece[l:name + 1 :])
+        let l:one.type = l:equal < 0 ? l:one.text : s:joined(l:type + l:piece[l:name + 1 : l:equal - 1])
+        call s:add(a:in, l:piece[l:name], l:one, l:if, l:at)
+      endif
+      if l:last
+        let l:to = s:place(a:in.lines, '', l:reader)
+        return extend(l:to, {'col': l:to.col - strlen(l:word)})
+      endif
+      let [l:piece, l:name, l:equal, l:labels, l:if, l:cut] = [[], -1, -1, [], copy(l:open), 0]
+      continue
+    endif
+    let l:if = empty(l:piece) ? copy(l:open) : l:if
+    let l:piece += (l:cut ? ['`'] : []) + [s:plain_name(l:word)]
+    let l:cut = 0
+    if l:word =~# '^[\\[:alpha:]_]' && !l:level && l:equal < 0
+      let l:name = len(l:piece) - 1
+    elseif l:word =~# '^[\\[:alpha:]_]' && l:level == 1 && l:piece[-2] =~# '^[{,]$' && (l:keyword ==# 'enum' || l:piece[0] ==# 'enum')
+      call add(l:labels, l:piece[-1])
+    elseif l:word ==# '=' && !l:level && l:equal < 0
+      let [l:equal, l:line] = [len(l:piece) - 1, s:place(a:in.lines, '', l:reader).line]
+    endif
+    let l:level += (l:word =~# '^[([{]$') - (l:word =~# '^[])}]$')
+  endwhile
+endfunction
+
+" s:item() for a function, a task or a class.  names: those in the function, with a ? when
+" they may be its own.  Its text is ` when it is not told: a class, or one with an `ifdef.
+function! s:routine(in, decl) abort
+  let l:reader = s:reader(a:in.lines, a:decl.at, len(a:in.lines), s:item_words)
+  let [l:name, l:level, l:word] = ['', 0, s:next(l:reader)]
+  while !empty(l:word) && (l:level || l:word !~# '^[(;#]$')
+    let l:level += (l:word ==# '[') - (l:word ==# ']')
+    let l:name = l:level || l:word !~# '^\h' || a:decl.word ==# 'class' && !empty(l:name) ? l:name : l:word
+    let l:word = s:next(l:reader)
+  endwhile
+  let l:text = has_key(a:decl, 'last') && a:decl.word ==# 'function' ? join(slice(a:in.lines, a:decl.at.line - 1, a:decl.last), "\n") : '`ifdef'
+  let l:one = {'text': '`', 'type': '', 'label': 1}
+  if l:text !~# '`\%(ifn\=def\|els\|endif\|include\)\>'
+    let l:text = substitute(l:text, '//[^\n]*\|/\*\_.\{-}\*/', ' ', 'g')
+    " (A size or a member is not told by the values of the function.)
+    let l:asked = map(matchstrlist([l:text], '\C\%(\$\%(bits\|size\|high\|low\|left\|right\)\|\<type\)\s*(\zs[^()]*\|\<\h\w*\ze\.\h'), 'v:val.text')
+    let l:own = '\C\%(\<\%(return\|else\|begin\|case\)\)\@<![[:alnum:]_\]]\_s\+%s\>\_s*[][(),;=]'
+    call extend(l:one, {'text': join(split(l:text)), 'names': map(s:names(l:text), 'v:val =~# "^\\h.*@\\@1<!$" ? v:val . "?" : v:val')
+          \ + filter(flattennew(map(l:asked, 's:names(v:val)')), {_, v -> l:text !~# printf(l:own, v)})})
+  endif
+  call s:add(a:in, l:name, l:one, a:decl.open, a:decl.at)
+  return a:decl.at
+endfunction
+
+" Whether synthesis leaves out what stands at at, and not what stands at from.
+function! s:cut(before, from, at) abort
+  return s:left_out(a:before, a:at) && !s:left_out(a:before, a:from)
+endfunction
+
+function! s:left_out(before, at) abort
+  let l:above = filter(copy(s:once(function('s:switches'), [a:before])), 'v:val < a:at.line')
+  return cavim#inst#left_out(join(map(l:above[max([0, len(l:above) - 2]) :], 'v:val == a:at.line - 1 ? strpart(a:before[v:val], 0, a:at.col) : a:before[v:val]'), "\n"))
+endfunction
+
+" The lines (from 0) with a translate_off or a translate_on.
+function! s:switches(before) abort
+  let [l:out, l:n] = [[], match(a:before, '\ctranslate_\|synthesis')]
+  while l:n >= 0
+    let l:out += cavim#inst#switches(a:before[l:n]) ? [l:n] : []
+    let l:n = match(a:before, '\ctranslate_\|synthesis', l:n + 1)
+  endwhile
+  return l:out
+endfunction
+
+" Where the connection of end begins, {} without one.
+function! s:pin(before, end) abort
+  let l:b = a:end.binding
+  let l:col = has_key(l:b, 'line') ? match(get(a:before, l:b.line - 1, ''), '\C\.\s*' . a:end.port.name . '\>') : -1
+  return l:col < 0 ? {} : {'line': l:b.line, 'col': l:col}
+endfunction
+
+" Why the connections of these ends are not there in every configuration or for
+" synthesis; '' when they are.  legs: per end the steps down to it, each [text, instance].
+" outer: synthesis may leave out both ends together.
+function! s:not_always(legs, ends, outer) abort
+  let l:cut = []
+  for l:i in range(len(a:legs))
+    let l:e = a:ends[l:i]
+    let [l:before, l:inst] = a:legs[l:i][-1]
+    let l:name = split(l:inst.path, '\.')[-1] . '.' . l:e.port.name
+    let l:at = s:pin(l:before, l:e)
+    if !empty(l:at) && s:holds_ifdef(l:before, l:at)
+      return l:name . ' has an `ifdef inside its connection, connect it by hand'
+    endif
+    let l:steps = map(copy(a:legs[l:i]), 'v:val[1].cut ? split(v:val[1].path, "\\.")[-1] . " stands" . s:region . "connect it by hand" : ""')
+    if empty(l:steps[-1]) && !empty(l:at) && s:cut(l:before, l:inst.open, l:at)
+      let l:steps[-1] = l:name . (l:e.binding.kind ==# 'named' ? ' is connected' . s:region . 'connect it by hand' : '() stands' . s:region . 'delete it first')
+    endif
+    let l:inner = filter(a:outer ? l:steps[1:] : copy(l:steps), '!empty(v:val)')
+    if !empty(l:inner)
+      return l:inner[0]
+    endif
+    call add(l:cut, l:steps[0])
+  endfor
+  return index(l:cut, '') < 0 ? '' : join(l:cut, '')
+endfunction
+
+" Whether an `ifdef begins or ends between the port name at at and the `)`.
+function! s:holds_ifdef(before, at) abort
+  let l:reader = s:reader(a:before, a:at, len(a:before), s:list_words)
+  let [l:level, l:found] = [0, 0]
+  while 1
+    let l:word = s:next(l:reader)
+    let l:level += (l:word =~# '^[([{]$') - (l:word =~# '^[])}]$')
+    if l:word =~# '^`\%(ifn\=def\|els\|endif\)'
+      let l:found = 1
+    elseif empty(l:word) || l:level < 0 || !l:level && l:word ==# ','
+      return 0
+    elseif l:level && l:found
+      return 1
+    elseif !l:level && l:word ==# ')'
+      return l:found
+    endif
+  endwhile
+endfunction
+
+" A name in the width of a wire that another `ifdef declares below the place of the
+" wire: why the wire is not right there, else ''.
+function! s:late(before, data, width) abort
+  let l:in = s:scope(a:before, a:data.header)
+  for l:name in empty(a:width.after) ? [] : filter(split(substitute(a:width.text, '\w\+::\w\+', '', 'g'), '\W\+'), 'v:val =~# "^\\h"')
+    let l:all = copy(s:items(l:in, l:name))
+    " (An import of all names has this one only when nothing else has it.)
+    let l:all += empty(filter(copy(l:all), 's:always(l:in, v:val)')) ? filter(copy(get(l:in.items, '*', [])), 'v:val.text !=# "`include"') : []
+    for l:one in filter(copy(l:all), 'v:val.line > a:width.after.line && !s:always(l:in, v:val)')
+      if !s:never_both([l:one], [{'if': s:once(function('s:around_module'), [a:before, a:width.after])}])
+            \ && !s:in_block(a:before, l:in.from, l:in.to, l:one.at)
+        return l:name . ' is declared in another `ifdef further down, write the wire by hand'
+      endif
+    endfor
+  endfor
+  return ''
+endfunction
+
+function! s:merged(parts, what) abort
+  let l:out = {}
+  for l:part in a:parts
+    call extend(l:out, l:part[a:what])
+  endfor
+  return l:out
+endfunction
+
+" Where the declarations of a module begin: behind its header, all of it when it
+" stands in branches, and behind the imports, timeunit and timeprecision that follow it
+" (or a `define).
+function! s:body_start(before, header, last) abort
+  let l:body = s:common(a:before, a:header, a:last, s:words)
+  let l:end = empty(l:body.end) ? a:header : l:body.end
+  let l:reader = {'text': join(a:before[l:end.line-1 : a:last-1], "\n"), 'line': l:end.line}
+  let [l:pos, l:open, l:off, l:import] = [l:end.col, 0, l:body.off, 0]
+  while 1
+    let [l:word, l:from, l:pos] = matchstrpos(l:reader.text, '\C^\_s*\zs\%(//[^\n]*\|/\*\_.\{-}\*/\|`\%(ifn\=def\|elsif\)\s\+\w\+\|`e\w\+\|`\%(define\|undef\)\>\%(\\\n\|[^\n]\)*\|\%(import\|timeunit\|timeprecision\)\>\_[^;]*;\)', l:pos)
+    if l:from < 0
+      break
+    elseif cavim#inst#switches(l:word)
+      let l:off = cavim#inst#left_out(l:word)
+    endif
+    let l:open += (l:word =~# '^`if') - (l:word ==# '`endif')
+    let l:import = l:import || l:word =~# '^[it]'
+    if l:import && !l:open && !l:off
+      let [l:end, l:import] = [s:place(a:before, a:header.uri, extend(l:reader, {'pos': l:pos})), 0]
+    endif
+  endwhile
+  return l:end
 endfunction
 
 function! s:fixed_note(rows, ranges) abort
@@ -360,28 +1679,49 @@ function! s:compatible(ports) abort
   return ''
 endfunction
 
-" New connections that would break the instance when another configuration is
-" on: a second `.port()`, or a comma next to nothing.
-function! s:other_configuration(insts, ends) abort
+" New connections that would break the instance or miss a part of it when another
+" configuration is on: a second `.port()`, one of two, or a comma next to nothing.
+" closed: s:no_place() of each; width: that of the wire.
+function! s:other_configuration(before, insts, ends, closed, width) abort
   for l:i in range(len(a:ends))
-    if !empty(a:ends[l:i].binding)
+    let l:inst = a:insts[l:i]
+    let l:port = '.' . a:ends[l:i].port.name
+    if get(a:ends[l:i].binding, 'kind', '') ==# 'named'
       continue
-    elseif index(get(a:insts[l:i], 'off', []), '.' . a:ends[l:i].port.name) >= 0
-      return '.' . a:ends[l:i].port.name . ' is connected in another `ifdef configuration'
-    elseif get(a:insts[l:i], 'conditional', 0)
-      return split(a:insts[l:i].path, '\.')[-1] . s:conditional
+    elseif !empty(l:inst.twice)
+      return split(l:inst.path, '\.')[-1] . s:twice
+    elseif !empty(l:inst.unlike)
+      return split(l:inst.path, '\.')[-1] . l:inst.unlike
+    elseif !empty(s:other_width(a:before, l:inst, a:ends[l:i].port, a:width))
+      return s:other_width(a:before, l:inst, a:ends[l:i].port, a:width)
+    elseif index(l:inst.off, l:port) >= 0
+      return empty(a:ends[l:i].binding) ? l:port . ' is connected in another `ifdef configuration'
+            \ : l:port . ' stands in another `ifdef branch too, connect each by hand'
+    elseif !empty(a:ends[l:i].binding)
+      continue
+    elseif get(l:inst, 'conditional', 0)
+      return split(l:inst.path, '\.')[-1] . s:conditional
+    elseif !empty(a:closed[l:i])
+      return split(l:inst.path, '\.')[-1] . a:closed[l:i]
     endif
   endfor
   return ''
 endfunction
 
-function! s:check(row, insts, symbols, source) abort
+function! s:check(row, insts, closed, data, before, source) abort
   let l:problem = s:compatible(map(copy(a:row.ends), 'v:val.port'))
   if empty(l:problem)
     let l:problem = s:verilog(a:row.ends[0].port, [expand('%')])
   endif
   if empty(l:problem)
-    let l:problem = s:other_configuration(a:insts, a:row.ends)
+    " (The width of the wire does not matter where the instance that drives it is not there.)
+    let l:if = flattennew(map(filter(range(len(a:insts)), 'a:row.ends[v:val].port.direction ==# "output"'), 'a:insts[v:val].if'))
+    let l:insts = copy(a:insts)
+    for l:i in empty(l:if) ? [] : filter(range(len(l:insts)), '!empty(l:insts[v:val].shaky)')
+      let l:shaky = map(copy(l:insts[l:i].shaky), {_, names -> filter(copy(names), {_, n -> s:is_shaky(a:before, a:data.header, n, l:insts[l:i].if + l:if)})})
+      let l:insts[l:i] = extend({'shaky': filter(l:shaky, '!empty(v:val)')}, l:insts[l:i], 'keep')
+    endfor
+    let l:problem = s:other_configuration(a:before, l:insts, a:row.ends, a:closed, a:row.width)
   endif
   if !empty(l:problem)
     return l:problem
@@ -396,10 +1736,11 @@ function! s:check(row, insts, symbols, source) abort
     return l:used ==# [a:row.wire, a:row.wire] ? 'connected' : 'existing connection: ' . join(l:used, ', ')
   endif
   " Never adopt an existing net: it may already have another driver.
-  if index(a:symbols, a:row.wire) >= 0 || a:source =~# '\V\<' . a:row.wire . '\>'
+  if index(a:data.symbols, a:row.wire) >= 0 || stridx(a:source, a:row.wire) >= 0 && a:source =~# '\V\<' . a:row.wire . '\>'
     return 'name in use / possible driver'
   endif
-  return ''
+  let l:problem = s:not_always(map(copy(a:insts), '[[a:before, v:val]]'), a:row.ends, 1)
+  return empty(l:problem) ? s:late(a:before, a:data, a:row.width) : l:problem
 endfunction
 
 function! s:plan(data, names, groups, prefix, before) abort
@@ -407,8 +1748,10 @@ function! s:plan(data, names, groups, prefix, before) abort
   if split(l:inst[0].path, '\.')[-1] !=# a:names[0]
     call reverse(l:inst)
   endif
+  call map(l:inst, 's:with_branches(a:before, a:data, v:val)')
   let [l:left, l:right] = s:same_case([s:fields(l:inst[0], a:groups[0], a:data), s:fields(l:inst[1], a:groups[1], a:data)])
   let l:source = join(a:before, "\n")
+  let l:closed = map(copy(l:inst), 's:no_place(a:before, v:val.open, "connection")')
   let l:rows = []
   for l:k in uniq(sort(keys(l:left) + keys(l:right)))
     let l:row = {'field': l:k, 'wire': a:prefix . '_' . l:k, 'selected': 0}
@@ -424,7 +1767,7 @@ function! s:plan(data, names, groups, prefix, before) abort
       let l:row.label = printf('%s.%s %s %s %s %s.%s (%s%s)', l:inst[0].path, l:p.name,
             \ l:arrow, l:row.wire, l:arrow, l:inst[1].path, l:q.name, l:p.type,
             \ l:row.width.text ==# l:p.range ? '' : ' ' . l:row.width.text)
-      let l:row.status = s:check(l:row, l:inst, a:data.symbols, l:source)
+      let l:row.status = s:check(l:row, l:inst, l:closed, a:data, a:before, l:source)
       let l:row.selected = l:row.status !~# '^\%(connected$\|interface \)'
     endif
     call add(l:rows, l:row)
@@ -493,6 +1836,9 @@ function! s:choose(rows, title, check, ...) abort
       let l:lines += [printf('Not applied: %d selected field%s. Leave %s out: [m] Members, Select safe fields, Done.', len(l:blocked),
             \ len(l:blocked) == 1 ? ' has a conflict' : 's have conflicts', len(l:blocked) == 1 ? 'it' : 'them')]
     endif
+    " What is to be done first stands behind the label, where the window can cut it off.
+    let l:lines += uniq(sort(map(filter(copy(a:rows), 'v:val.status =~# " first$\\| by hand$" && strdisplaywidth(v:val.label . v:val.status) + 8 >= &columns'),
+          \ 'v:val.status')))
     let l:lines += a:check.header + get(a:check.errors, '', []) + a:check.warnings
     let l:command = split(a:title)[0]
     call cavim#ui#preview(l:command, l:lines + l:body[l:page*l:n : (l:page+1)*l:n-1])
@@ -561,13 +1907,13 @@ function! s:render(before, header, inst, selected, uri) abort
     endfor
   endfor
   call s:insert_bindings(a:before, a:inst, l:missing, l:edits)
-  call add(l:edits, s:declare(a:header, map(copy(a:selected), 'v:val.width.after'), s:lines(l:decls)))
+  call add(l:edits, s:declare(a:before, a:header, map(copy(a:selected), 'v:val.width.after'), a:inst, s:lines(l:decls)))
   return {'changes': {a:uri : s:text_edits(a:before, a:uri, l:edits)}}
 endfunction
 
 " New connections go behind the last one, as a person writes them, else (`ifdef or
 " a macro in the list, a conditional one, a last one that synthesis leaves out) in
-" front of the first.
+" front of the first.  That is behind the `endif when the list opens in a branch.
 function! s:insert_bindings(before, inst, missing, edits) abort
   for l:i in range(len(a:inst))
     if empty(a:missing[l:i])
@@ -581,8 +1927,10 @@ function! s:insert_bindings(before, inst, missing, edits) abort
     let l:items = map(copy(a:missing[l:i]), '[cavim#inst#binding(v:val[0], v:val[1], l:style), v:val[2]]')
     let l:last = !l:more || !empty(filter(copy(l:items), '!empty(v:val[1])')) ? {} : s:last_port(a:before, l:at, 1)
     if empty(l:last)
+      let l:at = s:list_start(a:before, l:at)
+      let l:line = a:before[l:at.line-1]
       call map(l:items, '[l:style.indent . v:val[0], v:val[1]]')
-      call add(a:edits, [l:at, '(', "\n" . join(s:list_lines(l:items, l:more), "\n")
+      call add(a:edits, [l:at, l:at.token, "\n" . join(s:list_lines(l:items, l:more), "\n")
             \ . (s:rest_blank(strpart(l:line, l:at.col)) ? '' : "\n" . (l:more ? l:style.indent : l:base))])
       continue
     endif
@@ -670,29 +2018,43 @@ endfunction
 " row.if: the `ifdef and `ifndef lines that have to stand around everything
 " that is written for this field, since a port or net it follows is only there
 " inside them.  legs: per end the steps down to its instance, each with uri,
-" module and instance name.
+" module and instance name, the instance (inst), and the conditions around the
+" module (around).
+" row.around: those around the connection, or around the whole instance or module; the
+" ones of its port do not make a `.p()` outside of them right.
 function! s:conditions(legs, rows, export) abort
   let l:rows = filter(copy(a:rows), 'has_key(v:val, "ends")')
   let l:all = []
   for l:i in range(len(empty(l:rows) ? [] : a:legs))
     let l:s = a:legs[l:i][-1]
     let l:r = s:ask_conditions(l:s, map(copy(l:rows), 'v:val.ends[l:i].port.name'),
-          \ map(filter(copy(l:rows), 'has_key(v:val, "tap")'), 'v:val.tap'), [])
+          \ map(filter(copy(l:rows), 'has_key(v:val, "tap")'), 'v:val.tap') + [l:s.name], [])
     for l:row in l:rows
       let l:e = l:row.ends[l:i]
       let l:port = get(l:r.ports, l:e.port.name, [])
-      let l:here = get(l:r.connected, l:e.port.name, [])
-      let l:if = l:port + (a:export ? l:here : [])
+      let l:tapped = get(l:e.binding, 'kind', '') ==# 'named' && has_key(l:row, 'tap')
+      let l:same = l:tapped && get(l:s.inst.same, l:e.port.name, v:null) is l:row.tap
+      let l:here = get(l:r.connected, l:e.port.name, []) + (l:same ? [] : get(l:s.inst.head, l:e.port.name, []))
+      let l:if = l:port + (a:export || l:tapped && !l:same ? l:here : [])
       if get(l:e.binding, 'kind', '') ==# 'named'
         let l:if += get(l:r.declared, get(l:row, 'tap', ''), [])
       endif
       let l:row.if = get(l:row, 'if', []) + filter(l:if, 'index(get(l:row, "if", []), v:val) < 0')
-      let l:row.around = get(l:row, 'around', []) + [l:port + l:here]
+      let l:around = get(l:r.declared, l:s.name, []) + l:s.around
+      let l:row.around = get(l:row, 'around', []) + [l:here + l:around]
+      let l:row.only = get(l:row, 'only', []) + [filter(copy(l:here), 'index(l:around, v:val) < 0')]
       let l:row.always = get(l:row, 'always', []) + [empty(l:port)]
     endfor
   endfor
   for l:row in l:rows
     let l:row.if = filter(copy(l:row.if), 'index(l:row.if, v:val) == v:key')
+    for l:i in range(len(empty(l:row.status) ? l:row.ends : []))
+      " An empty `.p()` that is not there in every configuration of the field.
+      let l:only = filter(copy(l:row.only[l:i]), 'index(l:row.if, v:val) < 0')
+      if empty(l:row.status) && !empty(l:only) && !empty(l:row.ends[l:i].binding) && l:row.ends[l:i].binding.kind !=# 'named'
+        let l:row.status = printf('%s.%s() stands only inside %s, delete it first', a:legs[l:i][-1].name, l:row.ends[l:i].port.name, join(l:only))
+      endif
+    endfor
     let l:all += filter(copy(l:row.if), 'index(l:all, v:val) < 0')
   endfor
   if empty(l:all)
@@ -726,7 +2088,7 @@ function! s:conditions(legs, rows, export) abort
       let l:e = l:row.ends[l:i]
       if empty(l:row.status) && index(['open', 'placeholder', 'same'], get(l:e.binding, 'kind', '')) >= 0
             \ && !empty(filter(copy(l:row.if), 'index(l:row.around[l:i], v:val) < 0'))
-        let l:row.status = printf('.%s() stands outside %s, delete it first', l:e.port.name, join(l:row.if))
+        let l:row.status = printf('%s.%s() stands outside %s, delete it first', a:legs[l:i][-1].name, l:e.port.name, join(l:row.if))
       elseif len(l:row.ends) > 1 && l:e.port.direction ==# 'input' && l:row.always[l:i]
         call add(l:notes, l:e.port.name . ' is driven only inside ' . join(l:row.if))
       endif
@@ -795,7 +2157,8 @@ function! cavim#group#command(args) abort
     let l:legs = map(copy(l:inst), '[{"child": v:val}]')
     let l:check = cavim#protocol#check(l:legs, l:groups, l:maps, '')
     call s:every_instance(l:data, l:names, l:groups, l:args[2], l:before, l:rows, l:check)
-    let l:check.warnings += s:conditions(map(copy(l:inst), '[{"uri": l:query[0], "module": l:query[1], "name": split(v:val.path, "\\.")[-1]}]'), l:rows, 0)
+    let l:around = s:around_module(l:before, l:data.header)
+    let l:check.warnings += s:conditions(map(copy(l:inst), '[{"uri": l:query[0], "module": l:query[1], "name": split(v:val.path, "\\.")[-1], "inst": v:val, "around": l:around}]'), l:rows, 0)
     let l:check.warnings += l:data.notes + s:fixed_note(l:rows, {r -> r.width})
     try
       let l:selected = s:choose(l:rows, 'ConnectGroup ' . a:args . '  ' . expand('%:t'), l:check)
@@ -962,6 +2325,10 @@ function! s:route_plan(uri, root, paths, export, inspect) abort
     for l:name in l:path
       if !a:inspect && !empty(l:leg) && get(l:leg[-1].child, 'conditional', 0)
         throw 'Group: ' . l:leg[-1].child.path . s:conditional
+      elseif !a:inspect && !empty(l:leg) && !empty(l:leg[-1].closed)
+        throw 'Group: ' . l:leg[-1].child.path . l:leg[-1].closed
+      elseif !a:inspect && !empty(l:leg) && !empty(l:leg[-1].child.unlike)
+        throw 'Group: ' . l:leg[-1].child.path . l:leg[-1].child.unlike
       endif
       let l:s = s:step(a:uri, l:mod, l:name, l:base, a:inspect)
       let l:s.boundary = a:export || !empty(l:leg)
@@ -992,9 +2359,26 @@ function! s:route_plan(uri, root, paths, export, inspect) abort
         let l:plan.files[l:f] = {'disk': l:disk, 'before': l:loaded ? getbufline(l:bnr, 1, '$') : l:disk,
               \ 'uri': l:s.data.header.uri}
       endif
+      if !a:inspect
+        let l:before = l:plan.files[l:f].before
+        let l:s.child = s:with_branches(l:before, l:s.data, l:s.child)
+        let l:s.around = s:around_module(l:before, l:s.data.header)
+        let l:s.closed = empty(l:s.child.twice) ? s:no_place(l:before, l:s.child.open, 'connection') : s:twice
+        let l:several = l:s.boundary && s:common(l:before, l:s.data.header, l:s.child.open.line, s:words).closes
+        let l:why = !l:s.boundary ? '' : l:s.data.portList is v:null
+              \ ? l:several ? ' has no port list and its header stands inside `ifdef, write the list first' : ''
+              \ : l:several ? ' has a complete header in each `ifdef branch, write the ports and connections by hand'
+              \ : s:no_place(l:before, l:s.data.portList, 'port')
+        if !empty(l:why)
+          throw 'Group: ' . l:mod . l:why
+        endif
+      endif
       call add(l:leg, l:s)
       let l:mod = l:s.child.module
       let l:base = l:s.child.path
+    endfor
+    for l:n in a:inspect ? [] : range(1, len(l:leg) - 1)
+      call s:hand_down(l:plan.files[l:leg[0].file].before, l:leg[l:n - 1].child, l:leg[l:n].child)
     endfor
     call add(l:plan.legs, l:leg)
   endfor
@@ -1027,6 +2411,7 @@ function! s:route_check(plan, row) abort
   if !empty(l:problem)
     return l:problem
   endif
+  let l:before = a:plan.files[a:plan.legs[0][0].file].before
   for l:i in range(len(a:plan.legs))
     let l:leg = a:plan.legs[l:i]
     let l:end = a:row.ends[l:i]
@@ -1040,7 +2425,8 @@ function! s:route_check(plan, row) abort
         return l:s.module . ': name in use / possible driver'
       endif
     endfor
-    let l:problem = s:other_configuration([l:leg[-1].child], [l:end])
+    let l:width = s:route_width(a:plan, a:row, l:i, 0)
+    let l:problem = s:other_configuration(l:before, [l:leg[-1].child], [l:end], [l:leg[-1].closed], l:width)
     if !empty(l:problem)
       return l:problem
     endif
@@ -1061,10 +2447,25 @@ function! s:route_check(plan, row) abort
     if has_key(l:p, 'as') && l:actual.type !=# l:p.type
       return printf('existing driver %s has another type: %s', l:old, l:actual.type)
     endif
+    " The assign is there in every configuration, or in that of the connection.
+    let l:child = l:leg[-1].child
+    if !empty(filter(copy(l:child.twice), 'get(v:val, l:p.name, v:null) isnot l:old'))
+      return split(l:child.path, '\.')[-1] . s:twice
+    elseif !a:plan.export && index(l:child.off, '.' . l:p.name) >= 0 && get(l:child.same, l:p.name, v:null) isnot l:old
+      return '.' . l:p.name . ' is connected in another `ifdef configuration'
+    elseif l:child.unlike =~# 'its list' || !empty(l:child.unlike) && get(l:child.same, l:p.name, l:old) is l:old
+      return split(l:child.path, '\.')[-1] . l:child.unlike
+    elseif get(l:child.same, l:p.name, l:old) is l:old && !empty(s:other_width(l:before, l:child, l:p, l:width))
+      return s:other_width(l:before, l:child, l:p, l:width)
+    endif
     let a:row.tap = l:old
     let a:row.label .= '  keep driver ' . l:old
   endfor
-  return ''
+  let l:problem = s:not_always(map(copy(a:plan.legs), {_, leg -> map(copy(leg), '[a:plan.files[v:val.file].before, v:val.child]')}), a:row.ends, !a:plan.export)
+  if empty(l:problem) && !a:plan.export
+    return s:late(l:before, a:plan.legs[0][0].data, s:route_width(a:plan, a:row, 0, 0))
+  endif
+  return l:problem
 endfunction
 
 function! s:route_maps(plan, groups) abort
@@ -1199,8 +2600,8 @@ function! s:boundary_edits(step, before, declarations, first) abort
   if l:d.portList is v:null
     return [[l:d.header, ';', ' (' . l:body . "\n)", 1]]
   endif
-  let l:at = l:d.portList
-  return [[l:at, '(', l:body . (s:rest_blank(strpart(a:before[l:at.line-1], l:at.col)) ? '' : l:more ? "\n    " : "\n")]]
+  let l:at = s:list_start(a:before, l:d.portList)
+  return [[l:at, l:at.token, l:body . (s:rest_blank(strpart(a:before[l:at.line-1], l:at.col)) ? '' : l:more ? "\n    " : "\n")]]
 endfunction
 
 " Where the last port of the list that opens at open ends (its last character),
@@ -1330,7 +2731,7 @@ function! s:route_edit(plan, selected) abort
         let l:edits += s:boundary_edits(l:s, l:f.before, l:decls, has_key(l:changed, l:s.module))
         let l:changed[l:s.module] = 1
       elseif !empty(l:decls)
-        call add(l:edits, s:declare(l:s.data.header, l:after, s:lines(l:decls)))
+        call add(l:edits, s:declare(l:f.before, l:s.data.header, l:after, map(copy(a:plan.legs), 'v:val[0].child'), s:lines(l:decls)))
       endif
       if !empty(l:taps)
         call add(l:edits, [l:s.data.endModule, 'endmodule', "\n" . join(s:lines(l:taps), "\n") . "\n", 1])
@@ -1468,7 +2869,7 @@ function! cavim#group#route(args, export, ...) abort
     if empty(l:rows)
       throw 'Group: no matching fields' . s:groups_there(map(copy(l:plan.legs), 'v:val[-1].child'), l:groups)
     endif
-    let l:check.warnings += s:conditions(map(copy(l:plan.legs), 'map(copy(v:val), ''{"uri": v:val.data.header.uri, "module": v:val.module, "name": split(v:val.child.path, "\\.")[-1]}'')'), l:rows, a:export)
+    let l:check.warnings += s:conditions(map(copy(l:plan.legs), 'map(copy(v:val), ''{"uri": v:val.data.header.uri, "module": v:val.module, "name": split(v:val.child.path, "\\.")[-1], "inst": v:val.child, "around": v:val.around}'')'), l:rows, a:export)
     let l:check.warnings += s:route_notes(l:plan, l:rows)
     let l:win = win_getid()
     try

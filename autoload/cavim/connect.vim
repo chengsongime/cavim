@@ -506,6 +506,18 @@ function! s:item_in_file(item, fname) abort
   return fnamemodify(get(a:item, 'file', ''), ':t') ==# fnamemodify(a:fname, ':t')
 endfunction
 
+" The pattern for a connection of net to the last name of path (u_a.u_s.reg).  An escaped
+" port is there without its backslash and can have dots: any of them can stand before it.
+function! s:connection_pattern(path, net) abort
+  let l:parts = split(a:path, '\.', 1)
+  let l:ports = []
+  for l:n in range(1, len(l:parts) - 1)
+    let l:port = join(l:parts[l:n :], '.')
+    call add(l:ports, escape(trim(cavim#names#text(l:port)), '\^$.*[]~') . (cavim#names#is_plain(l:port) ? '' : '\s'))
+  endfor
+  return '\.\s*\%(' . join(l:ports, '\|') . '\)\s*(\s*' . escape(a:net, '\^$.*[]~') . '\s*)'
+endfunction
+
 " Preview items that the edit does not carry out: the file each item names
 " must, after the edit, contain what the item describes.  Items with an
 " unknown wording only require that their file is edited.
@@ -532,9 +544,9 @@ function! s:missing_edits(preview, edit) abort
         call add(l:texts, l:text)
       endif
     endfor
-    let l:m = matchlist(l:desc, '\C^connect \S*\.\(\k\+\)(\(\k\+\))')
+    let l:m = matchlist(l:desc, '\C^connect \(\S*\.\S\+\)(\(\k\+\|\\\S\+ \))')
     if !empty(l:m)
-      let l:pat = '\.' . l:m[1] . '\s*(\s*' . l:m[2] . '\s*)'
+      let l:pat = s:connection_pattern(l:m[1], l:m[2])
     else
       " A declaration as it reads, whatever its type holds: `[(A * B)-1:0]`.
       let l:m = matchlist(l:desc, '\C^\%(add \(\%(input\|output\|inout\)\>.*\) to \k\+\%( for \S\+\)\=\|declare \(.*\) in \k\+\)$')
@@ -715,7 +727,7 @@ function! cavim#connect#wire_name(source, output, sink, input) abort
       return l:name . '_' . l:field
     endif
   endif
-  return a:output
+  return cavim#names#plain(a:output)
 endfunction
 
 function! cavim#connect#start(module1, module2, ...) abort
@@ -1159,11 +1171,12 @@ endfunction
 " behind the name, too (i_timer.expired_o -> timer_expired).
 function! cavim#connect#base_name(source, output, sink, input) abort
   let l:stream = cavim#connect#wire_name(a:source, a:output, a:sink, a:input)
-  if l:stream !=# a:output
+  let l:output = cavim#names#plain(a:output)
+  if l:stream !=# l:output
     return l:stream
   endif
-  let l:core = substitute(a:output, '^\c\%(io\|i\|o\)_\ze\h', '', '')
-  let l:core = l:core ==# a:output ? substitute(l:core, '\C\w\zs_o$', '', '') : l:core
+  let l:core = substitute(l:output, '^\c\%(io\|i\|o\)_\ze\h', '', '')
+  let l:core = l:core ==# l:output ? substitute(l:core, '\C\w\zs_o$', '', '') : l:core
   let l:scope = tolower(substitute(matchstr(a:source, '[^.]*$'), '^\c\%(u\|i\|inst\)_', '', ''))
   if l:scope !~# '^\h\w*$' || l:core ==? l:scope || l:core =~? '^\V' . l:scope . '_'
     return l:core

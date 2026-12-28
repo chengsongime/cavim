@@ -1,0 +1,10 @@
++incdir+inc
+dft_pkg.sv
+kids.sv
+own.sv
+guard.sv
+plain.sv
+last.sv
+twice.sv
+brings.sv
+top.sv

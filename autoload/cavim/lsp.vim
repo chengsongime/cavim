@@ -412,11 +412,12 @@ function! cavim#lsp#file_lines(fname) abort
     let l:bom = getbufvar(l:bnr, '&bomb')
   else
     let l:enc = s:file_encoding(l:lines)
-    let l:dos = !empty(l:ends) && l:ends[0][-1:] ==# "\r" && match(l:ends, '\r\@<!$') < 0
+    let l:dos = !empty(l:ends) && l:ends[0][-1:] ==# "\r" && indexof(l:ends, 'v:val[-1:] !=# "\r"') < 0
     let l:bom = &fileencodings =~# 'ucs-bom'
   endif
   if l:dos
-    call map(l:lines, 'substitute(v:val, "\r$", "", "")')
+    " (Without a pattern: a netlist has 200,000 lines.)
+    call map(l:lines, 'v:val[-1:] ==# "\r" ? v:val[: -2] : v:val')
   endif
   if l:bom && !empty(l:lines) && strpart(l:lines[0], 0, 3) ==# "\xef\xbb\xbf"
     let l:lines[0] = strpart(l:lines[0], 3)
@@ -440,7 +441,9 @@ endfunction
 " The encoding Vim would read lines a:lines with, by 'fileencodings': the first
 " one all of them are valid in.  '' for text that needs no conversion.
 function! s:file_encoding(lines) abort
-  if match(a:lines, '[^\x01-\x7f]') < 0
+  " (Any other byte becomes two: ten times as fast as a search in a large netlist.)
+  let l:all = join(a:lines, '')
+  if strlen(iconv(l:all, 'latin1', 'utf-8')) == strlen(l:all)
     return ''
   endif
   let l:text = join(filter(copy(a:lines), {_, l -> l =~# '[^\x01-\x7f]'}), "\n")

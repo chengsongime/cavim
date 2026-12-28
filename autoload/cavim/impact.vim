@@ -267,8 +267,8 @@ endfunction
 " a:1: what was just done, for :CvUpdate to say before the result; a:2: what was
 " left, for the end of it.
 function! cavim#impact#run(arg, capture, ...) abort
-  let l:module = empty(a:arg) ? cavim#instpath#module() : a:arg
-  if l:module !~# '^\h[[:alnum:]_$]*$'
+  let l:module = cavim#names#given(empty(a:arg) ? cavim#instpath#module() : a:arg)
+  if empty(l:module)
     call cavim#ui#error('CvImpact: specify a module name')
     return
   endif

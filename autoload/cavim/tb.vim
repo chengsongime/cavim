@@ -50,7 +50,7 @@ function! cavim#tb#file_for(module) abort
       break
     endif
   endfor
-  return fnamemodify(l:dir . '/tb_' . tolower(a:module) . '.' . expand('%:e'), ':p:.')
+  return fnamemodify(l:dir . '/tb_' . tolower(cavim#names#plain(a:module)) . '.' . expand('%:e'), ':p:.')
 endfunction
 
 " Rows of cells, each column as wide as its widest cell, ending in a:end.
@@ -96,8 +96,11 @@ function! s:signal(p, known, types, verilog) abort
 endfunction
 
 " Whether text names something beside the parameters in a:known, built-in types and
-" what a package has.
+" what a package has.  An escaped name is none that the testbench has.
 function! s:needs(text, known) abort
+  if a:text =~# '\\\S'
+    return 1
+  endif
   let l:names = split(substitute(a:text, '"[^"]*"\|\$\h\w*\|\h\w*::\h\w*\|\d*''s\=[bodhBODH]\w\+', ' ', 'g'), '\W\+')
   return !empty(filter(l:names, 'v:val =~# "^\\h" && index(a:known, v:val) < 0'
         \ . ' && v:val !~# "^\\%(logic\\|bit\\|reg\\|byte\\|int\\|integer\\|shortint\\|longint\\|real\\|signed\\|unsigned\\)$"'))
@@ -151,7 +154,9 @@ function! s:declared(params, module) abort
   let [l:out, l:type] = [{}, '']
   for l:p in a:params
     " `parameter mode_e A = SLOW, B = FAST`: B has the type of A.
-    let l:decl = matchstr(l:text, '\C[^,;(=]*\ze\<' . l:p.name . '\>\s*\%(\[[^]]*\]\s*\)*=[^=]')
+    let l:name = cavim#names#text(l:p.name)
+    let l:name = l:name[0] ==# '\' ? '\V' . escape(l:name, '\') . '\m' : '\<' . l:name . '\>'
+    let l:decl = matchstr(l:text, '\C[^,;(=]*\ze' . l:name . '\s*\%(\[[^]]*\]\s*\)*=[^=]')
     if l:decl =~# '\S'
       let l:type = trim(substitute(l:decl, '\C^.*\<\%(localparam\|parameter\)\>', '', ''))
     endif
@@ -171,10 +176,11 @@ function! s:may_be_enum(type) abort
   return type(l:found) != v:t_list || empty(filter(copy(l:found), 'v:val.kind == 23 && v:val.name ==# l:name'))
 endfunction
 
-" The parameters of the module worth one of the testbench: [{'name', 'text', 'type': a
-" type parameter, 'note': comment}].  A type is that of an instance in the project when
+" The parameters of the module worth one of the testbench: [{'name', 'port': its name in
+" the module, 'text', 'type': a type parameter, 'note': comment}].  A type is that of an instance in the project when
 " that has a name everywhere, as the default (`logic`) mostly stands for a struct.
-function! s:parameters(params, module, taken, verilog) abort
+" signals: the names that the ports have in the testbench.
+function! s:parameters(params, module, taken, signals, verilog) abort
   let l:out = []
   let l:known = []
   let l:types = filter(copy(a:params), '!get(v:val, "local", 0) && s:is_type(v:val)')
@@ -209,10 +215,21 @@ function! s:parameters(params, module, taken, verilog) abort
           \ || !l:type && (l:needs || l:p.default =~# '::') && s:may_be_enum(get(l:declared, l:p.name, ''))
       continue
     endif
-    call add(l:known, l:p.name)
-    call add(l:out, {'name': l:p.name, 'text': l:text, 'type': l:type, 'note': l:note})
+    let l:name = s:own_name(l:p.name, map(copy(a:params), 'v:val.name') + map(copy(l:out), 'v:val.name') + a:taken + a:signals)
+    call extend(l:known, l:name ==# l:p.name ? [l:name] : [])
+    call add(l:out, {'name': l:name, 'port': l:p.name, 'text': l:text, 'type': l:type, 'note': l:note})
   endfor
   return l:out
+endfunction
+
+" The testbench's name for name of the DUT: the same one, or for an escaped name a plain
+" one that is not among taken.
+function! s:own_name(name, taken) abort
+  let l:name = cavim#names#plain(a:name)
+  while l:name !=# a:name && index(a:taken, l:name) >= 0
+    let l:name .= '_x'
+  endwhile
+  return l:name
 endfunction
 
 " The name of a signal of the testbench that no port of the DUT has.
@@ -234,10 +251,18 @@ function! cavim#tb#fill(lines, module) abort
         \ || index(cavim#inst#modules(a:module), a:module) < 0
     return a:lines
   endif
-  let l:dut = get(cavim#width#query(cavim#lsp#buffer_uri(), [a:module]), a:module, {})
+  let l:dut = deepcopy(get(cavim#width#query(cavim#lsp#buffer_uri(), [a:module]), a:module, {}))
   if empty(get(l:dut, 'ports', []))
     return a:lines
   endif
+  " From here on `name` is the signal of the testbench and `port` the name in the DUT.
+  let l:all = l:dut.ports + get(l:dut, 'interfaces', [])
+  let l:names = map(copy(l:all), 'v:val.name')
+  for l:p in l:all
+    let l:p.port = l:p.name
+    let l:p.name = s:own_name(l:p.port, l:names + map(copy(get(l:dut, 'params', [])), 'v:val.name'))
+    let l:names += l:p.name ==# l:p.port ? [] : [l:p.name]
+  endfor
   let l:v = expand('%:e') =~# '^vh\=$'
   let l:c = cavim#tb#clocks(l:dut.ports)
   let l:ports = map(copy(l:dut.ports), 'v:val.name')
@@ -260,7 +285,7 @@ function! cavim#tb#fill(lines, module) abort
   let l:clk = empty(l:c.clocks) ? s:free('clk', l:dut) : l:c.clocks[0]
   let l:rst = empty(l:c.resets) || l:high ? s:free('rst_n', l:dut) : l:c.resets[0]
   let l:taken = ['CLK_PERIOD', 'DLY', 'clk', 'rst_n', l:clk, l:rst]
-  let l:params = s:parameters(get(l:dut, 'params', []), a:module, l:taken, l:v)
+  let l:params = s:parameters(get(l:dut, 'params', []), a:module, l:taken, map(copy(l:all), 'v:val.name'), l:v)
   let l:known = map(copy(l:params), 'v:val.name')
   let l:types = map(filter(copy(l:params), 'v:val.type'), 'v:val.name')
 
@@ -278,11 +303,11 @@ function! cavim#tb#fill(lines, module) abort
               \ : l:cast =~# '^logic\>' || !empty(l:signals[-1][1]) ? "'0" : l:cast . "'(0)") . ';')
       endif
     endif
-    call add(l:conns, [l:p.name, l:expr])
+    call add(l:conns, [l:p.port, l:expr])
   endfor
   for l:i in get(l:dut, 'interfaces', [])
     call add(l:signals, ['// TODO: port ' . l:i.name . ' is an interface, ' . l:i.type, '', '', ''])
-    call add(l:conns, [l:i.name, l:i.name])
+    call add(l:conns, [l:i.port, l:i.name])
   endfor
 
   " ---- the clocks and resets after the first
@@ -312,9 +337,10 @@ function! cavim#tb#fill(lines, module) abort
   for l:n in range(len(a:lines))
     let l:line = substitute(substitute(a:lines[l:n], '\C\<clk\>', l:clk, 'g'), '\C\<rst_n\>', l:rst, 'g')
     if l:n == l:at
-      let l:head = [a:module . ' U_DUT (']
+      let l:cell = cavim#names#text(a:module)
+      let l:head = [l:cell . ' U_DUT (']
       if !empty(l:params)
-        let l:head = [a:module . ' #('] + s:connections(map(copy(l:params), '[v:val.name, v:val.name]')) + [') U_DUT (']
+        let l:head = [l:cell . ' #('] + s:connections(map(copy(l:params), '[v:val.port, v:val.name]')) + [') U_DUT (']
       endif
       let l:out += s:plain(l:head + s:connections(l:conns) + [');'])
     elseif l:n > l:at && l:n <= l:end
@@ -348,7 +374,7 @@ function! cavim#tb#fill(lines, module) abort
 endfunction
 
 function! s:connections(pairs) abort
-  let l:rows = s:table(map(copy(a:pairs), '["." . v:val[0], "(" . v:val[1]]'), ')')
+  let l:rows = s:table(map(copy(a:pairs), '["." . cavim#names#text(v:val[0]), "(" . v:val[1]]'), ')')
   return map(l:rows, {i, v -> '    ' . v . (i < len(l:rows) - 1 ? ',' : '')})
 endfunction
 
