@@ -1,0 +1,5 @@
+[design]
+vcode = "files.f"
+
+[compilation]
+background_compilation = true

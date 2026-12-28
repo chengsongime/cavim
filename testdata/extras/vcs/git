@@ -1,0 +1,8 @@
+#!/bin/sh
+# Stand-in for git used by test_extras_edit: signify runs
+# "git diff --no-color --no-ext-diff -U0 -- <file>"; answer with a fixed diff
+# (line 2 changed, line 4 added) for any file, fail for everything else.
+case "$1" in
+  diff) printf '%s\n' 'diff --git a/f b/f' '--- a/f' '+++ b/f' '@@ -2 +2 @@' '-old' '+new' '@@ -3,0 +4 @@' '+added' ;;
+  *) exit 1 ;;
+esac

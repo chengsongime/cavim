@@ -1,0 +1,40 @@
+Command: vcs -full64 -sverilog +lint=all -top drv_top drv_top.sv leaf.sv -Mdir=csrc_drv \
+-o simv_drv -l vcs_drv.log
+                         Chronologic VCS (TM)
+         Version T-2022.06_Full64 -- Sat Dec 19 19:29:03 2026
+
+                    (The notice of the vendor is left out.)
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+Parsing design file 'drv_top.sv'
+Parsing design file 'leaf.sv'
+Top Level Modules:
+       drv_top
+No TimeScale specified
+
+Error-[ICPSD] Illegal combination of drivers
+drv_top.sv, 1
+  Illegal combination of structural and procedural drivers.
+  Variable "o_q" is driven by an invalid combination of structural and 
+  procedural drivers. Variables driven by a structural driver cannot have any 
+  other drivers.
+  This variable is declared at "drv_top.sv", 1: logic o_q;
+  The first driver is at "drv_top.sv", 3: assign o_q = (~i_a);
+  The second driver is at "drv_top.sv", 2: always_ff @(posedge i_clk) o_q <= 
+  i_a;
+
+1 error
+CPU time: .158 seconds to compile

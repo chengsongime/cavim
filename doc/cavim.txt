@@ -1,0 +1,44 @@
+*cavim.txt*	SystemVerilog in Vim: connections, lint, design tree, VCS and Verdi
+
+				*cavim* *Cavim*
+Cavim 在 Vim / gvim 里写和看 Verilog、SystemVerilog：例化和跨层次连线、
+检查、跳转、层次树、格式化，以及 VCS、SpyGlass、Verdi 的调用。
+
+						*:cv* *:Cv*
+:cv			列出全部命令和说明。输入文字过滤，回车执行，也可以
+			用鼠标。忘了哪个命令，都从这里找。
+
+------------------------------------------------------------------------------
+第一次用在一个工程上				*cavim-start*
+
+1. 先 source EDA 环境脚本，进工程根目录，打开顶层文件： >
+	cavim src/top.sv
+2. 生成工程配置 lazyverilog.toml，写上 filelist 和顶层： >
+	:cvprojectnew
+3. 检查 filelist 里的文件是否都找到了： >
+	:cvproject
+4. 检查当前文件，或整个工程： >
+	:cvlint
+	:cvlintall
+<
+------------------------------------------------------------------------------
+常用按键（在 .sv、.v 文件里）			*cavim-keys*
+
+gd  或 CTRL-]		跳到定义，CTRL-O 回来
+gr			列出引用
+K			看声明、位宽、参数值
+CTRL-Space		插入模式：补全菜单（不会自己弹出来）
+\rn			重命名
+
+------------------------------------------------------------------------------
+手册						*cavim-docs*
+
+光标放在路径上按 gf 打开：
+
+	../docs/QUICKSTART.md	从一个已有的工程开始，一步一步做
+	../docs/MANUAL.md	全部命令、按键和选项
+
+离线包里它们也在 ~/.local/cavim/current/docs/ 下（用 --prefix 装在别处时，
+是那个目录的 current/docs/）。
+
+ vim:tw=78:ts=8:noet:ft=help:norl:

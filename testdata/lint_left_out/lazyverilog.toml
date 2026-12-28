@@ -1,0 +1,9 @@
+[design]
+vcode = "design.f"
+top = "used_top"
+
+[compilation]
+background_compilation = false
+
+[lint.naming]
+enable = false

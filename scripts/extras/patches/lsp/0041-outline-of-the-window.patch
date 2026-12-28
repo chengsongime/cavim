@@ -1,0 +1,17 @@
+The outline stays with the file on the screen (tests/test_outline_window.vim).
+
+A rename loads the other files it changes.  Vim enters such a buffer in a window of
+its own ("autocmd"), and the BufEnter there made the outline show that file.
+
+--- a/autoload/lsp/lsp.vim
++++ b/autoload/lsp/lsp.vim
+@@ -1322,7 +1322,8 @@
+ enddef
+ 
+ def g:LspRequestDocSymbols()
+-  if outline.SkipOutlineRefresh()
++  # (A file loaded behind the scenes is entered in a window of Vim's own.)
++  if outline.SkipOutlineRefresh() || !win_gettype()->empty()
+     return
+   endif
+ 

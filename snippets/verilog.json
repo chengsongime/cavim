@@ -1,0 +1,418 @@
+{
+  "axi": {
+    "prefix": [
+      "axi"
+    ],
+    "description": "AXI4-Lite links (grouped signals)",
+    "body": [
+      "wire [31:0] ${1:axi_mst}_awaddr  ;",
+      "wire [2:0]  $1_awprot  ;",
+      "wire        $1_awvalid ;",
+      "wire        $1_awready ;",
+      "",
+      "wire [31:0] $1_wdata   ;",
+      "wire [3:0]  $1_wstrb   ;",
+      "wire        $1_wvalid  ;",
+      "wire        $1_wready  ;",
+      "",
+      "wire [1:0]  $1_bresp   ;",
+      "wire        $1_bvalid  ;",
+      "wire        $1_bready  ;",
+      "",
+      "wire [31:0] $1_araddr  ;",
+      "wire [2:0]  $1_arprot  ;",
+      "wire        $1_arvalid ;",
+      "wire        $1_arready ;",
+      "",
+      "wire [31:0] $1_rdata   ;",
+      "wire [1:0]  $1_rresp   ;",
+      "wire        $1_rvalid  ;",
+      "wire        $1_rready  ;",
+      "",
+      "wire [31:0] ${2:axi_slv}_awaddr  ;",
+      "wire [2:0]  $2_awprot  ;",
+      "wire        $2_awvalid ;",
+      "wire        $2_awready ;",
+      "",
+      "wire [31:0] $2_wdata   ;",
+      "wire [3:0]  $2_wstrb   ;",
+      "wire        $2_wvalid  ;",
+      "wire        $2_wready  ;",
+      "",
+      "wire [1:0]  $2_bresp   ;",
+      "wire        $2_bvalid  ;",
+      "wire        $2_bready  ;",
+      "",
+      "wire [31:0] $2_araddr  ;",
+      "wire [2:0]  $2_arprot  ;",
+      "wire        $2_arvalid ;",
+      "wire        $2_arready ;",
+      "",
+      "wire [31:0] $2_rdata   ;",
+      "wire [1:0]  $2_rresp   ;",
+      "wire        $2_rvalid  ;",
+      "wire        $2_rready  ;$0"
+    ]
+  },
+  "clkgen": {
+    "prefix": [
+      "clkgen"
+    ],
+    "description": "Testbench clock, period CLK_PERIOD",
+    "body": [
+      "reg  ${1:clk} ;",
+      "initial begin",
+      "\t$1 = 1'b0;",
+      "\tforever begin",
+      "\t\t#(${2:CLK_PERIOD} / 2) $1 = ~$1;",
+      "\tend",
+      "end$0"
+    ]
+  },
+  "cnt": {
+    "prefix": [
+      "cnt"
+    ],
+    "description": "Counter with clear and enable (<= #DLY)",
+    "body": [
+      "reg [${1:7}:0] ${2:cnt} ;",
+      "always @(posedge ${3:${CV_CLK}} or negedge ${4:${CV_RST}}) begin",
+      "\tif (!$4) begin",
+      "\t\t$2 <= #DLY 0;",
+      "\tend",
+      "\telse if (${5:cnt_clr}) begin",
+      "\t\t$2 <= #DLY 0;",
+      "\tend",
+      "\telse if (${6:cnt_en}) begin",
+      "\t\t$2 <= #DLY $2 + 1'b1;",
+      "\tend",
+      "end$0"
+    ]
+  },
+  "comb": {
+    "prefix": [
+      "comb"
+    ],
+    "description": "Combinational block",
+    "body": [
+      "always @(*) begin",
+      "\t${0:// TODO: combinational logic}",
+      "end"
+    ]
+  },
+  "edge": {
+    "prefix": [
+      "edge"
+    ],
+    "description": "Rising/falling edge detect (<= #DLY)",
+    "body": [
+      "reg  ${1:sig}_d1 ;",
+      "always @(posedge ${2:${CV_CLK}} or negedge ${3:${CV_RST}}) begin",
+      "\tif (!$3) begin",
+      "\t\t$1_d1 <= #DLY 1'b0;",
+      "\tend",
+      "\telse begin",
+      "\t\t$1_d1 <= #DLY $1;",
+      "\tend",
+      "end",
+      "wire  $1_rise ;",
+      "wire  $1_fall ;",
+      "assign $1_rise = $1 & ~$1_d1;",
+      "assign $1_fall = ~$1 & $1_d1;$0"
+    ]
+  },
+  "ffar": {
+    "prefix": [
+      "ffar"
+    ],
+    "description": "Flop, async active-low reset (rule 4: <= #DLY)",
+    "body": [
+      "always @(posedge ${1:${CV_CLK}} or negedge ${2:${CV_RST}}) begin",
+      "\tif (!$2) begin",
+      "\t\t${3:data} <= #DLY ${4:0};",
+      "\tend",
+      "\telse begin",
+      "\t\t$3 <= #DLY ${5:in_data};",
+      "\tend",
+      "end$0"
+    ]
+  },
+  "ffen": {
+    "prefix": [
+      "ffen"
+    ],
+    "description": "Flop with enable, async active-low reset (<= #DLY)",
+    "body": [
+      "always @(posedge ${1:${CV_CLK}} or negedge ${2:${CV_RST}}) begin",
+      "\tif (!$2) begin",
+      "\t\t${3:data} <= #DLY ${4:0};",
+      "\tend",
+      "\telse if (${5:capture_en}) begin",
+      "\t\t$3 <= #DLY ${6:in_data};",
+      "\tend",
+      "end$0"
+    ]
+  },
+  "ffsr": {
+    "prefix": [
+      "ffsr"
+    ],
+    "description": "Flop, sync active-low reset (<= #DLY)",
+    "body": [
+      "always @(posedge ${1:${CV_CLK}}) begin",
+      "\tif (!${2:${CV_RST}}) begin",
+      "\t\t${3:data} <= #DLY ${4:0};",
+      "\tend",
+      "\telse begin",
+      "\t\t$3 <= #DLY ${5:in_data};",
+      "\tend",
+      "end$0"
+    ]
+  },
+  "fifo": {
+    "prefix": [
+      "fifo"
+    ],
+    "description": "FIFO write and read (grouped signals)",
+    "body": [
+      "wire       ${1:wr}_valid ;",
+      "wire       $1_ready ;",
+      "wire [7:0] $1_data  ;",
+      "",
+      "wire       ${2:rd}_valid ;",
+      "wire       $2_ready ;",
+      "wire [7:0] $2_data  ;$0"
+    ]
+  },
+  "fsdb": {
+    "prefix": [
+      "fsdb"
+    ],
+    "description": "Verdi FSDB dump of the enclosing module (`ifdef FSDB_DUMP)",
+    "body": [
+      "`ifdef FSDB_DUMP",
+      "initial begin",
+      "\t\\$fsdbDumpfile(\"${1:${CV_CUR_MODULE}}.fsdb\");",
+      "\t\\$fsdbDumpvars(0, $1, \"+struct\", \"+packedmda\");",
+      "end",
+      "`endif$0"
+    ]
+  },
+  "fsm": {
+    "prefix": [
+      "fsm"
+    ],
+    "description": "FSM: state register (<= #DLY) and next-state logic",
+    "body": [
+      "localparam ${2:IDLE} = 'd0;",
+      "localparam ${3:BUSY} = 'd1;",
+      "",
+      "reg [${1:1}:0] ${5:cur_st} ;",
+      "reg [$1:0] ${6:nxt_st} ;",
+      "",
+      "// ---- state register ----------------------------------------------------------",
+      "always @(posedge ${7:${CV_CLK}} or negedge ${8:${CV_RST}}) begin",
+      "\tif (!$8) begin",
+      "\t\t$5 <= #DLY $2;",
+      "\tend",
+      "\telse begin",
+      "\t\t$5 <= #DLY $6;",
+      "\tend",
+      "end",
+      "",
+      "// ---- next-state logic -------------------------------------------------------",
+      "always @(*) begin",
+      "\t$6 = $5;",
+      "\tcase ($5)",
+      "\t\t$2: begin",
+      "\t\t\t${0:// TODO: outputs and transitions}",
+      "\t\tend",
+      "\t\t$3: begin",
+      "\t\t\t$6 = $2;",
+      "\t\tend",
+      "\t\tdefault: begin",
+      "\t\t\t$6 = $2;",
+      "\t\tend",
+      "\tendcase",
+      "end"
+    ]
+  },
+  "genfor": {
+    "prefix": [
+      "genfor"
+    ],
+    "description": "Labelled generate-for loop",
+    "body": [
+      "genvar  ${1:i} ;",
+      "generate",
+      "\tfor ($1 = 0; $1 < ${2:N}; $1 = $1 + 1) begin: ${3:g_loop}",
+      "\t\t${0:// TODO: generated logic}",
+      "\tend",
+      "endgenerate"
+    ]
+  },
+  "ifdef": {
+    "prefix": [
+      "ifdef"
+    ],
+    "description": "`ifdef / `else / `endif",
+    "body": [
+      "`ifdef ${1:MACRO}",
+      "$2",
+      "`else",
+      "$0",
+      "`endif"
+    ]
+  },
+  "isp": {
+    "prefix": [
+      "isp"
+    ],
+    "description": "Image stream (grouped signals)",
+    "body": [
+      "wire       ${1:isp}_valid ;",
+      "wire       $1_ready ;",
+      "wire [7:0] $1_data  ;",
+      "wire       $1_sof   ;",
+      "wire       $1_eof   ;",
+      "wire       $1_sol   ;",
+      "wire       $1_eol   ;$0"
+    ]
+  },
+  "ram": {
+    "prefix": [
+      "ram"
+    ],
+    "description": "Simple dual-port RAM, inferred (<= #DLY)",
+    "body": [
+      "reg [${1:31}:0] ${2:mem} [0:${3:255}] ;",
+      "always @(posedge ${4:${CV_CLK}}) begin",
+      "\tif (${5:wr_en}) begin",
+      "\t\t$2[${6:wr_addr}] <= #DLY ${7:wr_data};",
+      "\tend",
+      "\t${8:rd_data} <= #DLY $2[${9:rd_addr}];",
+      "end$0"
+    ]
+  },
+  "rev": {
+    "prefix": [
+      "rev"
+    ],
+    "description": "Revision history row: next version, today, author",
+    "body": [
+      "//   ${CV_REV_NEXT}${CV_DATE}  ${CV_AUTHOR_COL}${1:TODO: what changed}$0"
+    ]
+  },
+  "sec1": {
+    "prefix": [
+      "sec1"
+    ],
+    "description": "Section banner, level 1 (80 columns)",
+    "body": [
+      "// =============================================================================",
+      "// ${1:Block name}",
+      "//   ${2:what this block does}",
+      "// =============================================================================$0"
+    ]
+  },
+  "sec2": {
+    "prefix": [
+      "sec2"
+    ],
+    "description": "Section banner, level 2 (padded to 80 columns on leaving insert mode)",
+    "body": [
+      "// ---- ${1:Title} ------------------------------------------------------------------$0"
+    ]
+  },
+  "stream": {
+    "prefix": [
+      "stream"
+    ],
+    "description": "Packet stream (grouped signals)",
+    "body": [
+      "wire       ${1:in}_valid  ;",
+      "wire       $1_ready  ;",
+      "wire [7:0] $1_data   ;",
+      "wire       $1_last   ;",
+      "",
+      "wire       ${2:out}_valid ;",
+      "wire       $2_ready ;",
+      "wire [7:0] $2_data  ;",
+      "wire       $2_last  ;$0"
+    ]
+  },
+  "sync2": {
+    "prefix": [
+      "sync2"
+    ],
+    "description": "2-flop synchronizer (<= #DLY)",
+    "body": [
+      "reg [1:0] ${1:sig}_sync ;",
+      "always @(posedge ${2:${CV_CLK}} or negedge ${3:${CV_RST}}) begin",
+      "\tif (!$3) begin",
+      "\t\t$1_sync <= #DLY 2'b00;",
+      "\tend",
+      "\telse begin",
+      "\t\t$1_sync <= #DLY {$1_sync[0], ${4:async_in}};",
+      "\tend",
+      "end",
+      "wire  $1_s ;",
+      "assign $1_s = $1_sync[1];$0"
+    ]
+  },
+  "tb": {
+    "prefix": [
+      "tb"
+    ],
+    "description": "Testbench: TB_<name>, clock, reset released on the falling edge, U_DUT, FSDB",
+    "body": [
+      "`timescale 1ns/1ps",
+      "",
+      "module ${1:${CV_TB}};",
+      "",
+      "parameter CLK_PERIOD = 10; // ns",
+      "",
+      "reg  clk   ;",
+      "reg  rst_n ;",
+      "",
+      "initial begin",
+      "\tclk = 1'b0;",
+      "\tforever begin",
+      "\t\t#(CLK_PERIOD / 2) clk = ~clk;",
+      "\tend",
+      "end",
+      "",
+      "// Reset released away from the active (rising) edge.",
+      "initial begin",
+      "\trst_n = 1'b0;",
+      "\trepeat (5) begin",
+      "\t\t@(posedge clk);",
+      "\tend",
+      "\t@(negedge clk) rst_n = 1'b1;",
+      "end",
+      "",
+      "${2:${CV_DUT}} U_DUT (",
+      "\t.clk   (clk  ),",
+      "\t.rst_n (rst_n)$3",
+      ");",
+      "",
+      "initial begin",
+      "\t@(posedge rst_n);",
+      "\t${0:// TODO: stimulus}",
+      "\trepeat (100) begin",
+      "\t\t@(posedge clk);",
+      "\tend",
+      "\t\\$finish;",
+      "end",
+      "",
+      "`ifdef FSDB_DUMP",
+      "initial begin",
+      "\t\\$fsdbDumpfile(\"$1.fsdb\");",
+      "\t\\$fsdbDumpvars(0, $1, \"+struct\", \"+packedmda\");",
+      "end",
+      "`endif",
+      "",
+      "endmodule // $1"
+    ]
+  }
+}

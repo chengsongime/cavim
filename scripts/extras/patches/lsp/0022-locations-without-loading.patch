@@ -1,0 +1,210 @@
+Do not load the files of a list of locations (references, or a symbol with
+several definitions): the list needs one line of each.  Loading ran the
+BufRead autocmds and highlighting of every file, opened each of them in the
+server, and their diagnostics came back before the next reply: `gr` on a
+module that 130 files instantiate took three seconds.  The lines of a file
+that is not loaded are read from it; a line that is not UTF-8 still loads its
+buffer, which knows 'fileencodings'.  bufadd() finds the
+buffer by its exact name; bufnr() matched the name with that of every buffer,
+0.8 ms each time.
+
+diff --color -ru a/autoload/lsp/lspserver.vim b/autoload/lsp/lspserver.vim
+--- a/autoload/lsp/lspserver.vim
++++ b/autoload/lsp/lspserver.vim
+@@ -1262,14 +1262,6 @@
+ 	  title = 'Definitions'
+ 	endif
+ 
+-	if lspserver.needOffsetEncoding
+-	  # Decode the position encoding in all the symbol locations
+-	  result->map((_, loc) => {
+-	    lspserver.fn.decodeLocation(loc)
+-	    return loc
+-	  })
+-	endif
+-
+ 	symbol.ShowLocations(lspserver, result, peekSymbol, title)
+ 	return
+       endif
+@@ -1461,14 +1453,6 @@
+     return
+   endif
+ 
+-  if lspserver.needOffsetEncoding
+-    # Decode the position encoding in all the reference locations
+-    reply.result->map((_, loc) => {
+-      lspserver.fn.decodeLocation(loc)
+-      return loc
+-    })
+-  endif
+-
+   symbol.ShowLocations(lspserver, reply.result, peek, 'Symbol References')
+ enddef
+ 
+@@ -1484,14 +1468,6 @@
+     return
+   endif
+ 
+-  if lspserver.needOffsetEncoding
+-    # Decode the position encoding in all the reference locations
+-    reply.result->map((_, loc) => {
+-      lspserver.fn.decodeLocation(loc)
+-      return loc
+-    })
+-  endif
+-
+   symbol.ShowLocations(lspserver, reply.result, peek, 'Symbol Locations')
+ enddef
+ 
+diff --color -ru a/autoload/lsp/offset.vim b/autoload/lsp/offset.vim
+--- a/autoload/lsp/offset.vim
++++ b/autoload/lsp/offset.vim
+@@ -200,4 +200,30 @@
+   endif
+ enddef
+ 
++# Decode the range of all the "locations" like DecodeLocation(), without loading
++# their files.  "files" is for util.GetLineText().
++export def DecodeLocations(lspserver: dict<any>, locations: list<dict<any>>,
++			   files: dict<list<string>>)
++  if has('patch-9.0.1629')
++    var posEncoding: number = lspserver.posEncoding
++    if posEncoding == 32
++      return
++    endif
++
++    for loc in locations
++      var [uri, range] = util.LspLocationParse(loc)
++      var bnr: number = util.LspUriToBufnr(uri)
++      if bnr <= 0
++	continue
++      endif
++      for pos in [range.start, range.end]
++	if pos.character > 0
++	  DecodePositionInText(posEncoding,
++			       util.GetLineText(bnr, pos.line, files), pos)
++	endif
++      endfor
++    endfor
++  endif
++enddef
++
+ # vim: tabstop=8 shiftwidth=2 softtabstop=2 noexpandtab
+diff --color -ru a/autoload/lsp/symbol.vim b/autoload/lsp/symbol.vim
+--- a/autoload/lsp/symbol.vim
++++ b/autoload/lsp/symbol.vim
+@@ -359,7 +359,7 @@
+ # Display the locations in a popup menu.  Display the corresponding file in
+ # an another popup window.
+ def PeekLocations(lspserver: dict<any>, locations: list<dict<any>>,
+-                  title: string)
++                  title: string, files: dict<list<string>>)
+   if lspserver.peekSymbolPopup->winbufnr() != -1
+     # If the symbol popup window is already present, close it.
+     lspserver.peekSymbolPopup->popup_close()
+@@ -375,14 +375,10 @@
+   for loc in locations
+     var [uri, range] = util.LspLocationParse(loc)
+     var fname: string = util.LspUriToFile(uri)
+-    var bnr: number = fname->bufnr()
+-    if bnr == -1
+-      bnr = fname->bufadd()
+-    endif
+-    :silent! bnr->bufload()
++    var bnr: number = util.LspUriToBufnr(uri)
+ 
+     var lnum = range.start.line + 1
+-    var text: string = bnr->getbufline(lnum)->get(0, '')
++    var text: string = util.GetLineText(bnr, range.start.line, files)
+     menuItems->add($'{lnum}: {text}')
+ 
+     if lnum == curlnum
+@@ -417,8 +413,16 @@
+ 
+ export def ShowLocations(lspserver: dict<any>, locations: list<dict<any>>,
+                          peekSymbol: bool, title: string)
++  # The text of the files that are not loaded
++  var files: dict<list<string>> = {}
++
++  if lspserver.needOffsetEncoding
++    # Decode the position encoding in all the locations
++    offset.DecodeLocations(lspserver, locations, files)
++  endif
++
+   if peekSymbol
+-    PeekLocations(lspserver, locations, title)
++    PeekLocations(lspserver, locations, title, files)
+     return
+   endif
+ 
+@@ -427,17 +431,13 @@
+   for loc in locations
+     var [uri, range] = util.LspLocationParse(loc)
+     var fname: string = util.LspUriToFile(uri)
+-    var bnr: number = fname->bufnr()
+-    if bnr == -1
+-      bnr = fname->bufadd()
+-    endif
+-    :silent! bnr->bufload()
++    var bnr: number = util.LspUriToBufnr(uri)
+     var rstart = range.start
+-    var text: string = bnr->getbufline(rstart.line + 1)->get(0, '')->trim("\t ", 1)
++    var text: string = util.GetLineText(bnr, rstart.line, files)
+     qflist->add({filename: fname,
+ 			lnum: rstart.line + 1,
+-			col: util.GetLineByteFromPos(bnr, rstart) + 1,
+-			text: text})
++			col: util.LineByteFromChar(text, rstart.character) + 1,
++			text: text->trim("\t ", 1)})
+   endfor
+ 
+   var save_winid = win_getid()
+diff --color -ru a/autoload/lsp/util.vim b/autoload/lsp/util.vim
+--- a/autoload/lsp/util.vim
++++ b/autoload/lsp/util.vim
+@@ -213,6 +213,29 @@
+   return LspFileToUri(bnr->bufname())
+ enddef
+ 
++# Get the text of line "line" (0-indexed) of buffer "bnr" without loading the
++# buffer: a reply can name hundreds of files, and loading them runs their
++# autocmds and opens each of them in the server.  "files" keeps the lines read,
++# by buffer number, for the other lines of the same reply.
++export def GetLineText(bnr: number, line: number,
++		       files: dict<list<string>>): string
++  if !bnr->bufloaded()
++    if !files->has_key(bnr)
++      var fname: string = bnr->bufname()->fnamemodify(':p')
++      files[bnr] = fname->filereadable() ? fname->readfile() : []
++    endif
++    var text: string = files[bnr]->get(line, '')->substitute('\r$', '', '')
++    # Only a buffer knows the encoding of a text that is not plain UTF-8
++    if !files[bnr]->empty() && (text !~ '[^\x00-\x7f]'
++	|| (&encoding ==? 'utf-8' && text->stridx("\uFEFF") != 0
++	    && text->str2list()->list2str() ==# text))
++      return text
++    endif
++    :silent! bnr->bufload()
++  endif
++  return bnr->getbufline(line + 1)->get(0, '')
++enddef
++
+ # Returns the byte number of the specified LSP position in buffer "bnr".
+ # LSP's line and characters are 0-indexed.
+ # Vim's line and columns are 1-indexed.
+@@ -228,8 +251,13 @@
+   # Need a loaded buffer to read the line and compute the offset
+   :silent! bnr->bufload()
+ 
+-  var ltext: string = bnr->getbufline(pos.line + 1)->get(0, '')
+-  if ltext->empty()
++  return LineByteFromChar(bnr->getbufline(pos.line + 1)->get(0, ''), col)
++enddef
++
++# Returns the byte index of character "col" of the line "ltext", both
++# 0-indexed.
++export def LineByteFromChar(ltext: string, col: number): number
++  if col <= 0 || ltext->empty()
+     return col
+   endif
+ 

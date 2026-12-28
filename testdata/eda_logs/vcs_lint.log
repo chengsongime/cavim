@@ -1,0 +1,53 @@
+Command: vcs -full64 -sverilog +lint=all -f design.f -Mdir=vcs/csrc -o vcs/simv -l \
+vcs/vcs.log
+                         Chronologic VCS (TM)
+         Version T-2022.06_Full64 -- Fri Dec 18 23:47:05 2026
+
+                    (The notice of the vendor is left out.)
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+Parsing design file 'm_top.sv'
+Parsing design file 'm_leaf.sv'
+Top Level Modules:
+       m_top
+No TimeScale specified
+
+Lint-[UI] Unused input
+m_top.sv, 5
+  Following is an unused input.
+  Source info: i_unused
+
+
+Lint-[ONGS] Output never gets set
+m_top.sv, 7
+"o_flag"
+  Output port 'o_flag' has never been assigned to any value.
+  
+
+
+Lint-[WMIA-L] Width mismatch in assignment
+m_top.sv, 12
+  Width mismatch between LHS and RHS is found in assignment:
+  The following 16-bit wide expression is assigned to a 8-bit LHS target:
+  Source info: r_q <= i_data;
+  Expression: r_q
+
+Starting vcs inline pass...
+
+1 module and 0 UDP read.
+	However, due to incremental compilation, no re-compilation is necessary.
+vcs/simv up to date
+CPU time: .262 seconds to compile + .292 seconds to elab + .149 seconds to link

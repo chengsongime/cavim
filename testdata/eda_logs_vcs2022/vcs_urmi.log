@@ -1,0 +1,36 @@
+Command: vcs -full64 -sverilog +lint=all -top urmi_top urmi_top.sv leaf.sv -Mdir=csrc_urmi \
+-o simv_urmi -l vcs_urmi.log
+                         Chronologic VCS (TM)
+         Version T-2022.06_Full64 -- Sat Dec 19 19:29:01 2026
+
+                    (The notice of the vendor is left out.)
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+Parsing design file 'urmi_top.sv'
+Parsing design file 'leaf.sv'
+Top Level Modules:
+       urmi_top
+
+Error-[CFCILFBI] Cannot find cell in liblist
+urmi_top.sv, 2
+  Cell 'no_such_mod' cannot be found in liblist for binding instance 
+  'urmi_top.u_x'.
+  Liblist: work
+  Config rule: global default liblist
+  Source Info: no_such_mod u_x( .i_clk (i_clk),  .o_q (o_q));
+
+1 error
+CPU time: .162 seconds to compile

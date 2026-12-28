@@ -1,0 +1,14 @@
+#!/bin/sh
+# display-check DISPLAY: can a window open there?  If not, says why and ends
+# with 1.  VIM and VIMRUNTIME are those of the bundle (vim-run, cavim-doctor).
+here=$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)
+[ -n "$1" ] || { echo "DISPLAY is not set"; exit 1; }
+# A question to a server that is not there tells whether the display answers;
+# "No display" may stand behind what the X library says (no authorization).
+out=$(DISPLAY=$1 LC_ALL=C timeout 20 "$here/vim/bin/vim" -N -u NONE -i NONE \
+  --servername cavim-none --remote-expr 1 2>&1 </dev/null)
+[ $? -ne 124 ] || { echo "the display $1 does not answer"; exit 1; }
+case "$out" in
+  *uthoriz*"No display"*|*MAGIC-COOKIE*"No display"*) echo "the display $1 refuses this user (xauth)"; exit 1 ;;
+  *"No display"*) echo "the display $1 does not answer"; exit 1 ;;
+esac

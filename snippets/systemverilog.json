@@ -1,0 +1,638 @@
+{
+  "asrt": {
+    "prefix": [
+      "asrt"
+    ],
+    "description": "Concurrent assertion",
+    "body": [
+      "${1:a_name}: assert property (@(posedge ${2:${CV_CLK}}) disable iff (!${3:${CV_RST}}) ${4:req} |-> ##[${5:1}:${6:3}] ${7:ack})",
+      "else",
+      "\t\\$error(\"$1 failed\");$0"
+    ]
+  },
+  "axi": {
+    "prefix": [
+      "axi"
+    ],
+    "description": "AXI4-Lite links (grouped signals)",
+    "body": [
+      "logic [31:0] ${1:axi_mst}_awaddr  ;",
+      "logic [2:0]  $1_awprot  ;",
+      "logic        $1_awvalid ;",
+      "logic        $1_awready ;",
+      "",
+      "logic [31:0] $1_wdata   ;",
+      "logic [3:0]  $1_wstrb   ;",
+      "logic        $1_wvalid  ;",
+      "logic        $1_wready  ;",
+      "",
+      "logic [1:0]  $1_bresp   ;",
+      "logic        $1_bvalid  ;",
+      "logic        $1_bready  ;",
+      "",
+      "logic [31:0] $1_araddr  ;",
+      "logic [2:0]  $1_arprot  ;",
+      "logic        $1_arvalid ;",
+      "logic        $1_arready ;",
+      "",
+      "logic [31:0] $1_rdata   ;",
+      "logic [1:0]  $1_rresp   ;",
+      "logic        $1_rvalid  ;",
+      "logic        $1_rready  ;",
+      "",
+      "logic [31:0] ${2:axi_slv}_awaddr  ;",
+      "logic [2:0]  $2_awprot  ;",
+      "logic        $2_awvalid ;",
+      "logic        $2_awready ;",
+      "",
+      "logic [31:0] $2_wdata   ;",
+      "logic [3:0]  $2_wstrb   ;",
+      "logic        $2_wvalid  ;",
+      "logic        $2_wready  ;",
+      "",
+      "logic [1:0]  $2_bresp   ;",
+      "logic        $2_bvalid  ;",
+      "logic        $2_bready  ;",
+      "",
+      "logic [31:0] $2_araddr  ;",
+      "logic [2:0]  $2_arprot  ;",
+      "logic        $2_arvalid ;",
+      "logic        $2_arready ;",
+      "",
+      "logic [31:0] $2_rdata   ;",
+      "logic [1:0]  $2_rresp   ;",
+      "logic        $2_rvalid  ;",
+      "logic        $2_rready  ;$0"
+    ]
+  },
+  "clkgen": {
+    "prefix": [
+      "clkgen"
+    ],
+    "description": "Testbench clock, period CLK_PERIOD",
+    "body": [
+      "logic  ${1:clk} ;",
+      "initial begin",
+      "\t$1 = 1'b0;",
+      "\tforever begin",
+      "\t\t#(${2:CLK_PERIOD} / 2) $1 = ~$1;",
+      "\tend",
+      "end$0"
+    ]
+  },
+  "cnt": {
+    "prefix": [
+      "cnt"
+    ],
+    "description": "Counter with clear and enable (<= #DLY)",
+    "body": [
+      "logic [${1:7}:0] ${2:cnt} ;",
+      "always_ff @(posedge ${3:${CV_CLK}} or negedge ${4:${CV_RST}}) begin",
+      "\tif (!$4) begin",
+      "\t\t$2 <= #DLY '0;",
+      "\tend",
+      "\telse if (${5:cnt_clr}) begin",
+      "\t\t$2 <= #DLY '0;",
+      "\tend",
+      "\telse if (${6:cnt_en}) begin",
+      "\t\t$2 <= #DLY $2 + 1'b1;",
+      "\tend",
+      "end$0"
+    ]
+  },
+  "comb": {
+    "prefix": [
+      "comb"
+    ],
+    "description": "Combinational block",
+    "body": [
+      "always_comb begin",
+      "\t${0:// TODO: combinational logic}",
+      "end"
+    ]
+  },
+  "cov": {
+    "prefix": [
+      "cov"
+    ],
+    "description": "Cover property",
+    "body": [
+      "${1:c_name}: cover property (@(posedge ${2:${CV_CLK}}) disable iff (!${3:${CV_RST}}) ${4:req} ##1 ${5:ack});$0"
+    ]
+  },
+  "edge": {
+    "prefix": [
+      "edge"
+    ],
+    "description": "Rising/falling edge detect (<= #DLY)",
+    "body": [
+      "logic  ${1:sig}_d1 ;",
+      "always_ff @(posedge ${2:${CV_CLK}} or negedge ${3:${CV_RST}}) begin",
+      "\tif (!$3) begin",
+      "\t\t$1_d1 <= #DLY 1'b0;",
+      "\tend",
+      "\telse begin",
+      "\t\t$1_d1 <= #DLY $1;",
+      "\tend",
+      "end",
+      "logic  $1_rise ;",
+      "logic  $1_fall ;",
+      "assign $1_rise = $1 & ~$1_d1;",
+      "assign $1_fall = ~$1 & $1_d1;$0"
+    ]
+  },
+  "ffar": {
+    "prefix": [
+      "ffar"
+    ],
+    "description": "Flop, async active-low reset (rule 4: <= #DLY)",
+    "body": [
+      "always_ff @(posedge ${1:${CV_CLK}} or negedge ${2:${CV_RST}}) begin",
+      "\tif (!$2) begin",
+      "\t\t${3:data} <= #DLY ${4:'0};",
+      "\tend",
+      "\telse begin",
+      "\t\t$3 <= #DLY ${5:in_data};",
+      "\tend",
+      "end$0"
+    ]
+  },
+  "ffen": {
+    "prefix": [
+      "ffen"
+    ],
+    "description": "Flop with enable, async active-low reset (<= #DLY)",
+    "body": [
+      "always_ff @(posedge ${1:${CV_CLK}} or negedge ${2:${CV_RST}}) begin",
+      "\tif (!$2) begin",
+      "\t\t${3:data} <= #DLY ${4:'0};",
+      "\tend",
+      "\telse if (${5:capture_en}) begin",
+      "\t\t$3 <= #DLY ${6:in_data};",
+      "\tend",
+      "end$0"
+    ]
+  },
+  "ffsr": {
+    "prefix": [
+      "ffsr"
+    ],
+    "description": "Flop, sync active-low reset (<= #DLY)",
+    "body": [
+      "always_ff @(posedge ${1:${CV_CLK}}) begin",
+      "\tif (!${2:${CV_RST}}) begin",
+      "\t\t${3:data} <= #DLY ${4:'0};",
+      "\tend",
+      "\telse begin",
+      "\t\t$3 <= #DLY ${5:in_data};",
+      "\tend",
+      "end$0"
+    ]
+  },
+  "fifo": {
+    "prefix": [
+      "fifo"
+    ],
+    "description": "FIFO write and read (grouped signals)",
+    "body": [
+      "logic       ${1:wr}_valid ;",
+      "logic       $1_ready ;",
+      "logic [7:0] $1_data  ;",
+      "",
+      "logic       ${2:rd}_valid ;",
+      "logic       $2_ready ;",
+      "logic [7:0] $2_data  ;$0"
+    ]
+  },
+  "fsdb": {
+    "prefix": [
+      "fsdb"
+    ],
+    "description": "Verdi FSDB dump of the enclosing module (`ifdef FSDB_DUMP)",
+    "body": [
+      "`ifdef FSDB_DUMP",
+      "initial begin",
+      "\t\\$fsdbDumpfile(\"${1:${CV_CUR_MODULE}}.fsdb\");",
+      "\t\\$fsdbDumpvars(0, $1, \"+struct\", \"+packedmda\");",
+      "end",
+      "`endif$0"
+    ]
+  },
+  "fsm": {
+    "prefix": [
+      "fsm"
+    ],
+    "description": "FSM: state register (<= #DLY) and next-state logic",
+    "body": [
+      "typedef enum logic [${1:1}:0] {",
+      "\t${2:IDLE},",
+      "\t${3:BUSY}",
+      "} ${4:state}_t;",
+      "$4_t  ${5:cur_st} ;",
+      "$4_t  ${6:nxt_st} ;",
+      "",
+      "// ---- state register ----------------------------------------------------------",
+      "always_ff @(posedge ${7:${CV_CLK}} or negedge ${8:${CV_RST}}) begin",
+      "\tif (!$8) begin",
+      "\t\t$5 <= #DLY $2;",
+      "\tend",
+      "\telse begin",
+      "\t\t$5 <= #DLY $6;",
+      "\tend",
+      "end",
+      "",
+      "// ---- next-state logic -------------------------------------------------------",
+      "always_comb begin",
+      "\t$6 = $5;",
+      "\tunique case ($5)",
+      "\t\t$2: begin",
+      "\t\t\t${0:// TODO: outputs and transitions}",
+      "\t\tend",
+      "\t\t$3: begin",
+      "\t\t\t$6 = $2;",
+      "\t\tend",
+      "\t\tdefault: begin",
+      "\t\t\t$6 = $2;",
+      "\t\tend",
+      "\tendcase",
+      "end"
+    ]
+  },
+  "genfor": {
+    "prefix": [
+      "genfor"
+    ],
+    "description": "Labelled generate-for loop",
+    "body": [
+      "for (genvar ${1:i} = 0; $1 < ${2:N}; $1++) begin: ${3:g_loop}",
+      "\t${0:// TODO: generated logic}",
+      "end"
+    ]
+  },
+  "ifdef": {
+    "prefix": [
+      "ifdef"
+    ],
+    "description": "`ifdef / `else / `endif",
+    "body": [
+      "`ifdef ${1:MACRO}",
+      "$2",
+      "`else",
+      "$0",
+      "`endif"
+    ]
+  },
+  "isp": {
+    "prefix": [
+      "isp"
+    ],
+    "description": "Image stream (grouped signals)",
+    "body": [
+      "logic       ${1:isp}_valid ;",
+      "logic       $1_ready ;",
+      "logic [7:0] $1_data  ;",
+      "logic       $1_sof   ;",
+      "logic       $1_eof   ;",
+      "logic       $1_sol   ;",
+      "logic       $1_eol   ;$0"
+    ]
+  },
+  "modport": {
+    "prefix": [
+      "modport"
+    ],
+    "description": "Interface with modports",
+    "body": [
+      "interface ${1:BUS}_IF(",
+      "\tinput logic  clk",
+      ");",
+      "\tlogic        ${2:valid} ;",
+      "\tlogic        ${3:ready} ;",
+      "\tlogic [${4:31}:0] ${5:data}  ;",
+      "",
+      "\tmodport MST (",
+      "\t\toutput $2, $5,",
+      "\t\tinput $3",
+      "\t);",
+      "\tmodport SLV (",
+      "\t\tinput $2, $5,",
+      "\t\toutput $3",
+      "\t);",
+      "endinterface: $1_IF$0"
+    ]
+  },
+  "ram": {
+    "prefix": [
+      "ram"
+    ],
+    "description": "Simple dual-port RAM, inferred (<= #DLY)",
+    "body": [
+      "logic [${1:31}:0] ${2:mem} [${3:256}] ;",
+      "always_ff @(posedge ${4:${CV_CLK}}) begin",
+      "\tif (${5:wr_en}) begin",
+      "\t\t$2[${6:wr_addr}] <= #DLY ${7:wr_data};",
+      "\tend",
+      "\t${8:rd_data} <= #DLY $2[${9:rd_addr}];",
+      "end$0"
+    ]
+  },
+  "rev": {
+    "prefix": [
+      "rev"
+    ],
+    "description": "Revision history row: next version, today, author",
+    "body": [
+      "//   ${CV_REV_NEXT}${CV_DATE}  ${CV_AUTHOR_COL}${1:TODO: what changed}$0"
+    ]
+  },
+  "sec1": {
+    "prefix": [
+      "sec1"
+    ],
+    "description": "Section banner, level 1 (80 columns)",
+    "body": [
+      "// =============================================================================",
+      "// ${1:Block name}",
+      "//   ${2:what this block does}",
+      "// =============================================================================$0"
+    ]
+  },
+  "sec2": {
+    "prefix": [
+      "sec2"
+    ],
+    "description": "Section banner, level 2 (padded to 80 columns on leaving insert mode)",
+    "body": [
+      "// ---- ${1:Title} ------------------------------------------------------------------$0"
+    ]
+  },
+  "stream": {
+    "prefix": [
+      "stream"
+    ],
+    "description": "Packet stream (grouped signals)",
+    "body": [
+      "logic       ${1:in}_valid  ;",
+      "logic       $1_ready  ;",
+      "logic [7:0] $1_data   ;",
+      "logic       $1_last   ;",
+      "",
+      "logic       ${2:out}_valid ;",
+      "logic       $2_ready ;",
+      "logic [7:0] $2_data  ;",
+      "logic       $2_last  ;$0"
+    ]
+  },
+  "sync2": {
+    "prefix": [
+      "sync2"
+    ],
+    "description": "2-flop synchronizer (<= #DLY)",
+    "body": [
+      "logic [1:0] ${1:sig}_sync ;",
+      "always_ff @(posedge ${2:${CV_CLK}} or negedge ${3:${CV_RST}}) begin",
+      "\tif (!$3) begin",
+      "\t\t$1_sync <= #DLY '0;",
+      "\tend",
+      "\telse begin",
+      "\t\t$1_sync <= #DLY {$1_sync[0], ${4:async_in}};",
+      "\tend",
+      "end",
+      "logic  $1_s ;",
+      "assign $1_s = $1_sync[1];$0"
+    ]
+  },
+  "tb": {
+    "prefix": [
+      "tb"
+    ],
+    "description": "Testbench: TB_<name>, clock, reset released on the falling edge, U_DUT, FSDB",
+    "body": [
+      "`timescale 1ns/1ps",
+      "",
+      "module ${1:${CV_TB}};",
+      "",
+      "parameter CLK_PERIOD = 10; // ns",
+      "",
+      "logic  clk   ;",
+      "logic  rst_n ;",
+      "",
+      "initial begin",
+      "\tclk = 1'b0;",
+      "\tforever begin",
+      "\t\t#(CLK_PERIOD / 2) clk = ~clk;",
+      "\tend",
+      "end",
+      "",
+      "// Reset released away from the active (rising) edge.",
+      "initial begin",
+      "\trst_n = 1'b0;",
+      "\trepeat (5) begin",
+      "\t\t@(posedge clk);",
+      "\tend",
+      "\t@(negedge clk) rst_n = 1'b1;",
+      "end",
+      "",
+      "${2:${CV_DUT}} U_DUT (",
+      "\t.clk   (clk  ),",
+      "\t.rst_n (rst_n)$3",
+      ");",
+      "",
+      "initial begin",
+      "\t@(posedge rst_n);",
+      "\t${0:// TODO: stimulus}",
+      "\trepeat (100) begin",
+      "\t\t@(posedge clk);",
+      "\tend",
+      "\t\\$finish;",
+      "end",
+      "",
+      "`ifdef FSDB_DUMP",
+      "initial begin",
+      "\t\\$fsdbDumpfile(\"$1.fsdb\");",
+      "\t\\$fsdbDumpvars(0, $1, \"+struct\", \"+packedmda\");",
+      "end",
+      "`endif",
+      "",
+      "endmodule: $1"
+    ]
+  },
+  "tdenum": {
+    "prefix": [
+      "tdenum"
+    ],
+    "description": "typedef enum",
+    "body": [
+      "typedef enum logic [${1:1}:0] {",
+      "\t${2:A},",
+      "\t${3:B}",
+      "} ${4:name}_t;$0"
+    ]
+  },
+  "tdstruct": {
+    "prefix": [
+      "tdstruct"
+    ],
+    "description": "typedef struct packed",
+    "body": [
+      "typedef struct packed {",
+      "\tlogic [${1:7}:0] ${2:field} ;$0",
+      "} ${3:name}_t;"
+    ]
+  },
+  "uvmcomp": {
+    "prefix": [
+      "uvmcomp"
+    ],
+    "description": "UVM component",
+    "body": [
+      "class ${1:my_comp} extends ${2:uvm_component};",
+      "\t`uvm_component_utils($1)",
+      "",
+      "\tfunction new(string name, uvm_component parent);",
+      "\t\tsuper.new(name, parent);",
+      "\tendfunction",
+      "",
+      "\tfunction void build_phase(uvm_phase phase);",
+      "\t\tsuper.build_phase(phase);",
+      "\t\t${0:// TODO: create children}",
+      "\tendfunction",
+      "endclass"
+    ]
+  },
+  "uvmdrv": {
+    "prefix": [
+      "uvmdrv"
+    ],
+    "description": "UVM driver (virtual interface from uvm_config_db)",
+    "body": [
+      "class ${1:my_driver} extends uvm_driver #(${2:my_item});",
+      "\t`uvm_component_utils($1)",
+      "\tvirtual ${3:my_if}  vif ;",
+      "",
+      "\tfunction new(string name, uvm_component parent);",
+      "\t\tsuper.new(name, parent);",
+      "\tendfunction",
+      "",
+      "\tfunction void build_phase(uvm_phase phase);",
+      "\t\tsuper.build_phase(phase);",
+      "\t\tif (!uvm_config_db #(virtual $3)::get(this, \"\", \"vif\", vif)) begin",
+      "\t\t\t`uvm_fatal(\"NOVIF\", {\"virtual interface not set for \", get_full_name(), \".vif\"})",
+      "\t\tend",
+      "\tendfunction",
+      "",
+      "\ttask run_phase(uvm_phase phase);",
+      "\t\tforever begin",
+      "\t\t\tseq_item_port.get_next_item(req);",
+      "\t\t\t${0:// TODO: drive req on vif}",
+      "\t\t\tseq_item_port.item_done();",
+      "\t\tend",
+      "\tendtask",
+      "endclass"
+    ]
+  },
+  "uvmmon": {
+    "prefix": [
+      "uvmmon"
+    ],
+    "description": "UVM monitor (virtual interface from uvm_config_db)",
+    "body": [
+      "class ${1:my_monitor} extends uvm_monitor;",
+      "\t`uvm_component_utils($1)",
+      "\tvirtual ${2:my_if}                 vif ;",
+      "\tuvm_analysis_port #(${3:my_item})  ap  ;",
+      "",
+      "\tfunction new(string name, uvm_component parent);",
+      "\t\tsuper.new(name, parent);",
+      "\t\tap = new(\"ap\", this);",
+      "\tendfunction",
+      "",
+      "\tfunction void build_phase(uvm_phase phase);",
+      "\t\tsuper.build_phase(phase);",
+      "\t\tif (!uvm_config_db #(virtual $2)::get(this, \"\", \"vif\", vif)) begin",
+      "\t\t\t`uvm_fatal(\"NOVIF\", {\"virtual interface not set for \", get_full_name(), \".vif\"})",
+      "\t\tend",
+      "\tendfunction",
+      "",
+      "\ttask run_phase(uvm_phase phase);",
+      "\t\tforever begin",
+      "\t\t\t$3  tr = $3::type_id::create(\"tr\");",
+      "\t\t\t@(posedge vif.clk);",
+      "\t\t\t${0:// TODO: sample vif into tr}",
+      "\t\t\tap.write(tr);",
+      "\t\tend",
+      "\tendtask",
+      "endclass"
+    ]
+  },
+  "uvmobj": {
+    "prefix": [
+      "uvmobj"
+    ],
+    "description": "UVM object (sequence item)",
+    "body": [
+      "class ${1:my_item} extends ${2:uvm_sequence_item};",
+      "\t`uvm_object_utils($1)",
+      "",
+      "\trand bit [${3:31}:0] ${4:data} ;",
+      "",
+      "\tfunction new(string name = \"$1\");",
+      "\t\tsuper.new(name);",
+      "\tendfunction$0",
+      "endclass"
+    ]
+  },
+  "uvmseq": {
+    "prefix": [
+      "uvmseq"
+    ],
+    "description": "UVM sequence (start_item / finish_item)",
+    "body": [
+      "class ${1:my_seq} extends uvm_sequence #(${2:my_item});",
+      "\t`uvm_object_utils($1)",
+      "",
+      "\tfunction new(string name = \"$1\");",
+      "\t\tsuper.new(name);",
+      "\tendfunction",
+      "",
+      "\ttask body();",
+      "\t\trepeat (${3:10}) begin",
+      "\t\t\treq = $2::type_id::create(\"req\");",
+      "\t\t\tstart_item(req);",
+      "\t\t\tif (!req.randomize()) begin",
+      "\t\t\t\t`uvm_error(\"RAND\", \"randomize() failed\")",
+      "\t\t\tend",
+      "\t\t\tfinish_item(req);",
+      "\t\tend$0",
+      "\tendtask",
+      "endclass"
+    ]
+  },
+  "uvmtest": {
+    "prefix": [
+      "uvmtest"
+    ],
+    "description": "UVM test",
+    "body": [
+      "class ${1:my_test} extends uvm_test;",
+      "\t`uvm_component_utils($1)",
+      "\t${2:my_env}  env ;",
+      "",
+      "\tfunction new(string name, uvm_component parent);",
+      "\t\tsuper.new(name, parent);",
+      "\tendfunction",
+      "",
+      "\tfunction void build_phase(uvm_phase phase);",
+      "\t\tsuper.build_phase(phase);",
+      "\t\tenv = $2::type_id::create(\"env\", this);",
+      "\tendfunction",
+      "",
+      "\ttask run_phase(uvm_phase phase);",
+      "\t\tphase.raise_objection(this);",
+      "\t\t${0:// TODO: test body}",
+      "\t\tphase.drop_objection(this);",
+      "\tendtask",
+      "endclass"
+    ]
+  }
+}

@@ -1,0 +1,14 @@
+Drop a stray " :" that makes <Plug>MarkSearchUsedGroupPrev fail with
+E488: Trailing characters.
+
+--- a/autoload/mark.vim
++++ b/autoload/mark.vim
+@@ -135,7 +135,7 @@
+ 	if a:isBackward
+ 		let l:indices = range(a:startIndex - 1, 0, -1)
+ 		if a:isWrapAround
+-			let l:indices += range(s:markNum - 1, a:startIndex + 1, -1) :
++			let l:indices += range(s:markNum - 1, a:startIndex + 1, -1)
+ 		endif
+ 	else
+ 		let l:indices = range(a:startIndex + 1, s:markNum - 1)

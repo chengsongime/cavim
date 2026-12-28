@@ -1,0 +1,146 @@
+A document keeps the URI it was opened with (tests/test_document_uri.vim).
+
+The URI was made of the buffer's name for each message.  Vim changes that name
+by itself: a list that holds the real path of a file opened through a symbolic
+link, ":cd" in such a directory.  From then on every message named a document
+the server had not been told of: no diagnostics, no formatting, and a rename
+applied to the old text.
+
+":saveas", ":file" and the first ":write name" of a buffer do make it another
+document: close the old one and open the new one.
+
+The initialization options are the caller's Dict, not a copy: 'fileencodings' is
+in there and can be set after the plugin was loaded.
+
+A URI whose path does not begin with a letter (/项目/a.sv, /1/a.sv) kept its
+"file://" as a file name.
+
+--- a/autoload/lsp/lspserver.vim
++++ b/autoload/lsp/lspserver.vim
+@@ -791,6 +791,8 @@
+   var newBufLines = bnr->getbufline(1, '$')
+   SetSynced(lspserver, bnr, newBufLines->len(), bnr->getbufvar('&eol'))
+ 
++  util.LspRememberUri(bnr)
++
+   if !lspserver.supportsDidOpenClose
+     return
+   endif
+@@ -2179,7 +2181,6 @@
+   # Keep request construction in one place so sync/async code action paths
+   # stay behaviorally identical.
+   var params: dict<any> = {}
+-  var fname: string = fname_arg->fnamemodify(':p')
+   var bnr: number = fname_arg->bufnr()
+   var r: dict<dict<number>> = {
+     start: {
+@@ -2194,7 +2195,7 @@
+     }
+   }
+   lspserver.fn.encodeRange(bnr, r)
+-  params->extend({textDocument: {uri: util.LspFileToUri(fname)}, range: r})
++  params->extend({textDocument: {uri: util.LspBufnrToUri(bnr)}, range: r})
+ 
+   # Diagnostics are scoped per-server so each provider gets context that
+   # matches its own diagnostic namespace and offset encoding.
+@@ -2774,7 +2775,8 @@
+     debug: serverParams.debug,
+     features: serverParams.features->deepcopy(),
+     forceOffsetEncoding: serverParams.forceOffsetEncoding,
+-    initializationOptions: serverParams.initializationOptions->deepcopy(),
++    # Not a copy: the client may change it until the server is started.
++    initializationOptions: serverParams.initializationOptions,
+     languageId: serverParams.languageId,
+     messages: messages,
+     needOffsetEncoding: false,
+--- a/autoload/lsp/lsp.vim
++++ b/autoload/lsp/lsp.vim
+@@ -66,6 +66,11 @@
+     # Note that when BufWipeOut is invoked, the current buffer may be different
+     # from the buffer getting wiped out.
+     autocmd BufWipeOut * RemoveFile(expand('<abuf>')->str2nr())
++    # ":saveas" and ":file".
++    autocmd BufFilePost * BufferRenamed(expand('<abuf>')->str2nr())
++    # The first ":write name" of a buffer: Vim says that one buffer was wiped
++    # out and another is there.  Nothing happens without a 'filetype'.
++    autocmd BufNew * AddFile(expand('<abuf>')->str2nr())
+     autocmd BufWinEnter * BufferLoadedInWin(expand('<abuf>')->str2nr())
+     # Pull fresh diagnostics when a file is modified outside Vim and reloaded
+     autocmd FileChangedShellPost * BufferExternallyChanged(expand('<abuf>')->str2nr())
+@@ -792,6 +797,8 @@
+   var hasLspDetachedAutocmd = exists('#User#LspDetached')
+   var hadAttachedServers = !lspservers->empty()
+   if hadAttachedServers
++    # The diagnostics say nothing about the next document in this buffer.
++    setbufvar(bnr, 'LspDiagsVersion', -1)
+     RemoveBufLocalAutocmds(bnr)
+     RemoveBufListener(bnr)
+ 
+@@ -835,6 +842,15 @@
+   if bufAttachStates->has_key(bnr)
+     bufAttachStates->remove(bnr)
+   endif
++  util.LspForgetUri(bnr)
++enddef
++
++# Buffer 'bnr' got another name: a different document for the servers.
++def BufferRenamed(bnr: number): void
++  if !buf.BufLspServersGet(bnr)->empty()
++    RemoveFile(bnr)
++    AddFile(bnr)
++  endif
+ enddef
+ 
+ # Buffer 'bnr' is loaded in a window, refresh visuals and UI state.
+--- a/autoload/lsp/util.vim
++++ b/autoload/lsp/util.vim
+@@ -146,7 +146,7 @@
+       uri_decoded = uri_decoded->tr('/', '\')
+     endif
+   # On GNU/Linux (pattern not end with `:`)
+-  elseif uri_decoded =~? '^file:///\a'
++  elseif uri_decoded =~? '^file:///'
+     uri_decoded = uri_decoded[7 : ]
+   endif
+ 
+@@ -169,8 +169,31 @@
+ 
+ var resolvedUris = {}
+ 
++# The URI each buffer was opened with at the language servers.  Vim changes the
++# name of a buffer without being asked: after ":cd" and when another spelling
++# of its file (a symbolic link resolved) comes from a list.  To the servers
++# those would be documents they never heard of.
++var openedUris: dict<string> = {}
++
++export def LspRememberUri(bnr: number)
++  if !openedUris->has_key(bnr)
++    openedUris[bnr] = LspBufnrToUri(bnr)
++  endif
++enddef
++
++export def LspForgetUri(bnr: number)
++  if openedUris->has_key(bnr)
++    openedUris->remove(bnr)
++  endif
++enddef
++
+ # Convert a Vim filename to an LSP URI (file://<absolute_path>)
+ export def LspFileToUri(fname: string): string
++  # Most callers pass the name of the current buffer.
++  return fname != '' && fname == @% ? LspBufnrToUri(bufnr()) : PathToUri(fname)
++enddef
++
++def PathToUri(fname: string): string
+   var fname_full: string = fname->fnamemodify(':p')
+ 
+   if resolvedUris->has_key(fname_full)
+@@ -210,7 +233,7 @@
+ 
+ # Convert a Vim buffer number to an LSP URI (file://<absolute_path>)
+ export def LspBufnrToUri(bnr: number): string
+-  return LspFileToUri(bnr->bufname())
++  return openedUris->has_key(bnr) ? openedUris[bnr] : PathToUri(bnr->bufname())
+ enddef
+ 
+ # Returns the byte number of the specified LSP position in buffer "bnr".

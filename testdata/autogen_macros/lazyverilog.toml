@@ -1,0 +1,5 @@
+[design]
+vcode = "design.f"
+
+[autoinst]
+parameters = "all"

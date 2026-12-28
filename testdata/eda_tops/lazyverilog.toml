@@ -1,0 +1,11 @@
+# A testbench on top of [design], as a simulation project has it.
+[design]
+vcode = "sim.f"
+top = "tb_chip"
+
+[profile.unit]
+top = "tb_unit"
+
+[profile.syn]
+vcode = "syn.f"
+top = "chip"

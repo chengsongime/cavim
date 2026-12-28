@@ -1,0 +1,8 @@
+# EDA integration fixture: filelist relative to itself (-F), one define
+[design]
+vcode = "rtl/design.f"   # comment after value
+define = ["SYNTHESIS",
+          "WIDTH=8"]
+
+[lint]
+enable = true

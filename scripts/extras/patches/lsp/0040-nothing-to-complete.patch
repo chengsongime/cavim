@@ -1,0 +1,33 @@
+Asked for a completion where no name starts (behind "a = "), Vim says "Pattern not
+found" (tests/test_complete_nothing.vim).
+
+The answer -2 leaves Vim in its ^X mode without a word, with the column of some
+earlier completion: the <C-e> typed then took the text of the line back.
+
+--- a/autoload/lsp/completion.vim
++++ b/autoload/lsp/completion.vim
+@@ -870,17 +870,20 @@
+ def g:LspOmniFunc(findstart: number, base: string): any
+   var lspserver: dict<any> = buf.CurbufGetServerChecked('completion')
+   if lspserver->empty()
+-    return -2
++    return -3
+   endif
+ 
+   if findstart
+ 
+     var [triggerKind, triggerChar] = GetTriggerAttributes(lspserver)
+     if triggerKind < 0
+-      # previous character is not a keyword character or a trigger character,
+-      # so cancel omni completion.
++      # previous character is not a keyword character or a trigger character:
++      # there is nothing to ask for, and Vim says "Pattern not found".
+       if !opt.lspOptions.omniCompleteAllowBare
+-        return -2
++        lspserver.omniCompletePending = false
++        lspserver.completeItems = []
++        lspserver.omniCompleteKeyword = ''
++        return col('.') - 1
+       endif
+       # Override triggerKind if we want to complete anyway.
+       triggerKind = protocol.CompletionTriggerKindInvoked

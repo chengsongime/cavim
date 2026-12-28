@@ -1,0 +1,9 @@
+Warning-[PCWM-W] Port connection width mismatch
+/cad/lib/lib.v, 12
+"cell_and u0( .a (a));"
+  The following 2-bit expression is connected to 1-bit port "a".
+
+Error-[IND] Identifier not declared
+../../../rtl/top.sv, 2
+  Identifier 'x' has not been declared yet. If this error is not expected, 
+  please check if you have set `default_nettype to none.

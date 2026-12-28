@@ -1,0 +1,29 @@
+                         Chronologic VCS (TM)
+         Version T-2022.06_Full64 -- Fri Dec 25 16:50:06 2026
+
+                    (The notice of the vendor is left out.)
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+Cannot connect to the license server.
+The connect() system call failed.
+Make sure that your SNPSLMD_LICENSE_FILE is pointing to the right 
+location and that the license server is up.
+Retrying request.....
+
+
+ Failed to obtain license ...
+Note: Use +vcs+lic+wait ( or -licwait <minute> or -licqueue  in Unified Use Model ) to queue for license
+CPU time: .127 seconds to compile

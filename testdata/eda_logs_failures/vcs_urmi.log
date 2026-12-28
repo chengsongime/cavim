@@ -1,0 +1,74 @@
+Command: vcs -full64 -sverilog +lint=all un.sv -l un.log -Mdir=cs1 -o simv1
+                         Chronologic VCS (TM)
+         Version T-2022.06_Full64 -- Tue Dec 22 20:25:30 2026
+
+                    (The notice of the vendor is left out.)
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+Parsing design file 'un.sv'
+Top Level Modules:
+       top
+No TimeScale specified
+
+Error-[URMI] Unresolved modules
+un.sv, 2
+"foo #(.W(8), .D("x")) u0( .a (a),  .b (b));"
+  Module definition of above instance is not found in the design.
+
+
+Error-[URMI] Unresolved modules
+un.sv, 3
+"bar #(8) u1[3:0]( .a (a));"
+  Module definition of above instance is not found in the design.
+
+
+Error-[URMI] Unresolved modules
+un.sv, 4
+"foo #(.WIDTH_OF_THE_DATA(32), .DEPTH_OF_THE_FIFO(16), .ALMOST_FULL_LEVEL(12)) u_a_long_instance_name( .i_a_rather_long_signal_name_for_wrapping (i_a_rather_long_signal_name_for_wrapping));"
+  Module definition of above instance is not found in the design.
+
+
+Error-[URMI] Unresolved modules
+un.sv, 5
+"\esc.mod  \u+3 ( .a (a));"
+  Module definition of above instance is not found in the design.
+
+
+Error-[URMI] Unresolved modules
+un.sv, 7
+" foo g[0].u_g( .a (a));"
+  Module definition of above instance is not found in the design.
+
+
+Error-[URMI] Unresolved modules
+un.sv, 7
+" foo g[1].u_g( .a (a));"
+  Module definition of above instance is not found in the design.
+
+
+Error-[URMI] Unresolved modules
+un.sv, 9
+"pmod u_none();"
+  Module definition of above instance is not found in the design.
+
+
+Error-[URMI] Unresolved modules
+un.sv, 10
+"foo u_pos(a, b);"
+  Module definition of above instance is not found in the design.
+
+8 errors
+CPU time: .170 seconds to compile

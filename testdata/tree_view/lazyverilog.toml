@@ -1,0 +1,8 @@
+# Stops the upward walk for the project root here (tests/test_tree_view.vim).
+
+[design]
+vcode = "tree.f"
+
+[rtltree]
+show_instance_name = true
+show_file = true

@@ -1,0 +1,77 @@
+Command: vcs -full64 -sverilog +lint=all -top lint_top lint_top.sv leaf.sv -Mdir=csrc_lint \
+-o simv_lint -l vcs_lint.log
+                         Chronologic VCS (TM)
+         Version T-2022.06_Full64 -- Sat Dec 19 19:28:52 2026
+
+                    (The notice of the vendor is left out.)
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+Parsing design file 'lint_top.sv'
+Parsing design file 'leaf.sv'
+Top Level Modules:
+       lint_top
+No TimeScale specified
+
+Lint-[TFIPC-L] Too few instance port connections
+lint_top.sv, 11
+lint_top, "leaf u_leaf( .i_clk (i_clk),  .i_data (i_wide),  .o_data (w_d));"
+  The above instance has fewer port connections than the module definition,
+  There are 4 port(s) in module "leaf" definition, but only 3 port connect(s) 
+  in the instance.
+  input port 'i_hold' is not connected.
+
+
+Lint-[UI] Unused input
+lint_top.sv, 3
+  Following is an unused input.
+  Source info: i_unused
+
+
+Lint-[ONGS] Output never gets set
+lint_top.sv, 5
+"o_flag"
+  Output port 'o_flag' has never been assigned to any value.
+  
+
+
+Lint-[WMIA-L] Width mismatch in assignment
+lint_top.sv, 10
+  Width mismatch between LHS and RHS is found in assignment:
+  The following 16-bit wide expression is assigned to a 8-bit LHS target:
+  Source info: r_q <= i_wide;
+  Expression: r_q
+
+
+Lint-[PCWM-L] Port connection width mismatch
+lint_top.sv, 11
+"leaf u_leaf( .i_clk (i_clk),  .i_data (i_wide),  .o_data (w_d));"
+  The following 16-bit expression is connected to 4-bit port "i_data" of 
+  module "leaf", instance "u_leaf".
+  Expression: i_wide
+  The expression is from module lint_top
+
+
+Lint-[UI] Unused input
+leaf.sv, 4
+  Following is an unused input.
+  Source info: i_hold
+
+Starting vcs inline pass...
+
+1 module and 0 UDP read.
+recompiling module lint_top
+../simv_lint up to date
+CPU time: .266 seconds to compile + .305 seconds to elab + .140 seconds to link

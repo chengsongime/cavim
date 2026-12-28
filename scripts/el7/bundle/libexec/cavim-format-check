@@ -1,0 +1,10 @@
+#!/bin/sh
+# Try the formatter on a copy of a code base before using it on the real
+# one (scripts/check-format-corpus.sh of the bundled plugin; the source
+# tree is never written).
+#   cavim-format-check SRC_DIR WORK_DIR [CONFIG_TOML]
+self=$(readlink -f "$0")
+here=$(cd "$(dirname "$self")/.." && pwd)
+plug="$here/vim/share/vim/vimfiles/pack/cavim/start/cavim"
+PATH="$here/bin:$PATH" CAVIM_FMT="${CAVIM_FMT:-$here/bin/lazyverilog-fmt}" \
+  exec bash "$plug/scripts/check-format-corpus.sh" "$@"

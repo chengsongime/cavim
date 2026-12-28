@@ -1,0 +1,32 @@
+Command: vcs -full64 -sverilog +lint=all -top ind_top ind_top.sv leaf.sv -Mdir=csrc_ind \
+-o simv_ind -l vcs_ind.log
+                         Chronologic VCS (TM)
+         Version T-2022.06_Full64 -- Sat Dec 19 19:28:56 2026
+
+                    (The notice of the vendor is left out.)
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+Parsing design file 'ind_top.sv'
+
+Error-[IND] Identifier not declared
+ind_top.sv, 2
+  Identifier 'undeclared_sig' has not been declared yet. If this error is not 
+  expected, please check if you have set `default_nettype to none.
+  
+
+Parsing design file 'leaf.sv'
+1 error
+CPU time: .160 seconds to compile

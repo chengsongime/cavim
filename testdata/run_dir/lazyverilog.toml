@@ -1,0 +1,9 @@
+[design]
+vcode = "sim/cfg/flist/sim.f"
+run_dir = "sim/work"
+
+[compilation]
+background_compilation = true
+
+[profile.guess]
+run_dir = ""

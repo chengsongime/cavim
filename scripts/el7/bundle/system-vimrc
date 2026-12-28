@@ -1,0 +1,106 @@
+" System vimrc of the Cavim bundle ($VIM/vimrc), review #13 / item 51.
+" Read before ~/.vimrc: anything set here can be changed there.  gvim's
+" font, size and toolbar come from g:cavim_gui, applied by $VIM/gvimrc
+" (after ~/.vimrc); change its entries in ~/.vimrc, or
+"   let g:cavim_gui = {}
+" to keep gvim's own defaults.
+
+"
+" Vim reads this file while 'compatible' is still on (it is reset when the
+" user's vimrc is found, which comes later): Vim defaults for line
+" continuation and the rest while this file runs.
+let s:cpo_save = &cpo
+set cpo&vim
+
+" ---- editing ---------------------------------------------------------------
+set expandtab tabstop=4 shiftwidth=4 softtabstop=4   " Tab = 4 spaces
+let g:cavim_vimrc = expand('<sfile>:p')   " [format] indent_size of lazyverilog.toml goes before this 4, not before yours
+set autoindent backspace=indent,eol,start
+set encoding=utf-8 fileencodings=ucs-bom,utf-8,gb18030,latin1
+set fileformats=unix,dos
+set hidden
+set undofile undodir=~/.cache/cavim/undo//     " undo survives restarts
+silent! call mkdir(expand('~/.cache/cavim/undo'), 'p', 0700)
+if isdirectory(expand('~/.cache/lazyverilog/undo'))
+  set undodir+=~/.cache/lazyverilog/undo//           " history from before the rename (read)
+endif
+set updatetime=300 belloff=all
+set mouse=a
+
+" ---- display ---------------------------------------------------------------
+set number                  " line numbers
+set signcolumn=yes          " W>/E> in a column of their own
+set foldcolumn=0            " no fold column (:set foldcolumn=2 to show it)
+set cursorline
+" set colorcolumn=101       " a line at the formatter's width of 100
+set scrolloff=5 sidescrolloff=5
+set list listchars=tab:»\ ,trail:·,nbsp:␣
+set nowrap
+set splitbelow splitright
+set wildmenu wildoptions=pum
+set incsearch hlsearch ignorecase smartcase
+set laststatus=2 showcmd
+" 'ignorecase' is for searching.  Verilog names differ in case only (req_vld,
+" U_REQ), so :s and :g look at the case; \c in the pattern ignores it.
+function! s:cmdline_case(over) abort
+  let l:edits = getcmdline() =~#
+        \ '\%(^\|[^\\]|\)[: \t]*\%(''[<>[:alnum:]]\|/[^/]*/\|?[^?]*?\|[-+0-9.,$%*; \t]\)*\%(s\%[ubstitute]\|g\%[lobal]!\=\|v\%[global]\)\s*[^[:alnum:][:blank:]"|\\_]'
+  if l:edits && &ignorecase
+    let s:searching = 1
+    set noignorecase
+  elseif !l:edits && !a:over
+    call s:search_case()
+  endif
+  if a:over && exists('s:searching')
+    autocmd cavim_case SafeState * ++once call s:search_case()
+  endif
+endfunction
+function! s:search_case() abort
+  if exists('s:searching')
+    unlet s:searching
+    set ignorecase
+  endif
+endfunction
+augroup cavim_case
+  autocmd!
+  autocmd CmdlineEnter * call s:search_case()
+  autocmd CmdlineChanged : call s:cmdline_case(0)
+  autocmd CmdlineLeave : call s:cmdline_case(1)
+augroup END
+
+" ---- status line: file, flags, [E:n W:n], type, encoding, line:col, % ------
+set statusline=%<%f\ %h%m%r%{exists('g:loaded_cavim')?cavim#ui#status_diag():''}%=%y\ %{&fenc!=#''?&fenc:&enc}\ \ %l:%c\ \ %P
+
+" ---- colours ---------------------------------------------------------------
+filetype plugin indent on
+if !exists('g:syntax_on')
+  syntax enable
+endif
+if !exists('g:colors_name')
+  set background=dark
+  silent! colorscheme retrobox
+endif
+
+" ---- gvim (applied by $VIM/gvimrc) -----------------------------------------
+" font: the first of these that fontconfig knows (JetBrains Mono is installed
+" to ~/.fonts by install.sh).
+let g:cavim_gui = {
+      \ 'fonts': ['JetBrains Mono', 'DejaVu Sans Mono'],
+      \ 'size': 11,
+      \ 'fontwide': 'WenQuanYi Micro Hei Mono 11',
+      \ 'guioptions': '-T+c',
+      \ 'lines': 48,
+      \ 'columns': 150,
+      \ }
+
+" The name before the rename to Cavim: a ~/.vimrc that changes it still works.
+let g:lazyverilog_gui = g:cavim_gui
+let g:cavim_gui_default = g:cavim_gui
+
+" Not while 'compatible' is on: a value set by hand survives the switch to
+" nocompatible that the user's vimrc brings, and with the C flag every script
+" with continuation lines fails (E10).
+if !&compatible
+  let &cpo = s:cpo_save
+endif
+unlet s:cpo_save

@@ -1,0 +1,17 @@
+A request the server refuses (RequestFailed, a rename onto a used name): its reason alone, not "request textDocument/rename failed (..., error = RequestFailed)".
+
+--- a/autoload/lsp/lspserver.vim
++++ b/autoload/lsp/lspserver.vim
+@@ -505,6 +505,12 @@
+     return
+   endif
+ 
++  if responseError.code == -32803
++    # RequestFailed: the server says why it does not do what was asked.
++    util.ErrMsg(responseError.message)
++    return
++  endif
++
+   var emsg: string = responseError.message
+   emsg ..= $', error = {LspGetErrorMessage(responseError.code)}'
+   if responseError->has_key('data')

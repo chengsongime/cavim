@@ -1,0 +1,40 @@
+Taking down the diagnostics of a buffer goes over its lines once
+(tests/test_diag_large.vim).
+
+prop_remove() with "all" looks at every line of the buffer.  It was called for
+each of the eight property types, with every publishDiagnostics.  It takes a list
+of types.
+
+--- a/autoload/lsp/diag.vim
++++ b/autoload/lsp/diag.vim
+@@ -259,20 +259,19 @@
+     sign_unplace('LSPDiag', {buffer: bnr})
+   endif
+ 
++  # Remove all the existing virtual text and highlights: in one call, Vim goes
++  # over every line of the buffer for it.
++  var types: list<string> = []
+   if lspOpts.showDiagWithVirtualText || all
+-    # Remove all the existing virtual text
+-    prop_remove({type: 'LspDiagVirtualTextError', bufnr: bnr, all: true})
+-    prop_remove({type: 'LspDiagVirtualTextWarning', bufnr: bnr, all: true})
+-    prop_remove({type: 'LspDiagVirtualTextInfo', bufnr: bnr, all: true})
+-    prop_remove({type: 'LspDiagVirtualTextHint', bufnr: bnr, all: true})
++    types += ['LspDiagVirtualTextError', 'LspDiagVirtualTextWarning',
++	      'LspDiagVirtualTextInfo', 'LspDiagVirtualTextHint']
+   endif
+-
+   if lspOpts.highlightDiagInline || all
+-    # Remove all the existing virtual text
+-    prop_remove({type: 'LspDiagInlineError', bufnr: bnr, all: true})
+-    prop_remove({type: 'LspDiagInlineWarning', bufnr: bnr, all: true})
+-    prop_remove({type: 'LspDiagInlineInfo', bufnr: bnr, all: true})
+-    prop_remove({type: 'LspDiagInlineHint', bufnr: bnr, all: true})
++    types += ['LspDiagInlineError', 'LspDiagInlineWarning',
++	      'LspDiagInlineInfo', 'LspDiagInlineHint']
++  endif
++  if !types->empty()
++    prop_remove({types: types, bufnr: bnr, all: true})
+   endif
+ enddef
+ 

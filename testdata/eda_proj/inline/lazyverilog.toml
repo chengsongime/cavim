@@ -1,0 +1,6 @@
+[design]
+vcode = [
+  "+incdir+inc",
+  '../rtl/m_leaf.sv',   # literal string
+  "../rtl/m_top.sv",
+]

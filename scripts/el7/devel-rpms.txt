@@ -1,0 +1,46 @@
+# CentOS 7.9 -devel packages needed to build gvim (GTK2) without root.
+# Versions match the runtime libraries of a stock CentOS 7.9 workstation, so the
+# built binary links against exactly what the target machine already has.
+# Format: <package> <version-release> <sha256>
+gtk2-devel           2.24.31-1.el7          0d5303d89e65fa5a6231ed9740f1aa64621bfeff5bdfec01ccc3588c5bc74553
+glib2-devel          2.56.1-9.el7_9         0506a69ed5099abb05188f0ad253ebf7fb23f9516de5789b336622a000b67e9d
+pango-devel          1.42.4-4.el7_7         9a461610eb324af42a252eb534b65ff00eda503d49c04347a36db6d0615da977
+cairo-devel          1.15.12-4.el7          05f95f4864c7e85fd801638c1183a292dd0054a07e38cee077288431a7c82d62
+atk-devel            2.28.1-2.el7           6b3e9447dcda06dd3af01092d662c93995a2a0c0d7dc6278bc71d28e91aa2f5f
+gdk-pixbuf2-devel    2.36.12-3.el7          68b4572b06d93fb12711e24110034d34267afe5e8964f30fa9ec4939a8f9faf5
+harfbuzz-devel       1.7.5-2.el7            f2d34c524f24ffc035f8d0d1637c0ef33e7e501e10161bc548b0cbacf09abaef
+freetype-devel       2.8-14.el7_9.1         5dfc9505dc8c10ee2fa6b344d1a86a8ea57d43b15353225888d1f9888a840220
+fontconfig-devel     2.13.0-4.3.el7         cfd4304e80a9e53190ce49d7dde5376dd381867e519d1dfda25c5f59682ec7c3
+libpng-devel         1.5.13-8.el7           33f50689280bb61a62972f43d02234b7c5dbbb163de87e7799607c33996ea110
+pixman-devel         0.34.0-1.el7           04a03d1295a596749199b3121d577a136561fcd0fed4b16b0311edc7f2e394dc
+libXpm-devel         3.5.12-2.el7_9         938bb9ba7be38a8654b48fbbb34f5d8a3a6db6e2453cbe54b8b837c099acb52c
+libXft-devel         2.3.2-2.el7            1a8745d90a75e3e4ba4c6ad073f96f7a4cc12bd661fc2a9b46d1d0ff2dd5677d
+libXinerama-devel    1.1.3-2.1.el7          440e76ff14a4b4c799a15887bd0a39478eafa63855c58cbfab30a4af5b3b95c7
+libXi-devel          1.7.9-1.el7            9c5c5db23f3a2ec7c41d3e055f85c5fa0a5af8dbea9e419c538f3ec0f003c5d1
+libXrandr-devel      1.5.1-2.el7            2fa2bffa9cad18d1f30c6063e701cf89a915efcdad25f9552fab95a5ce4954f4
+libXcursor-devel     1.1.15-1.el7           a9e9a0625e06ccc075cd84c7f6cb5d45233d709ceea21f706235bf9190146c12
+libXcomposite-devel  0.4.4-4.1.el7          443cc4ee297eea1ca03f2fc7494298255dc3c5b4c9ef5708a3f9e06609cac95c
+libXdamage-devel     1.1.4-4.1.el7          e326a386e29362936787e3fda0a059d12d1b68b5211d5065299e55aef531aafd
+libXfixes-devel      5.0.3-1.el7            2ee87bb0466e9fc104d5e6628fc1344026ad56701358951f9686f1db5b2791ee
+libXrender-devel     0.9.10-1.el7           0f6bb706f0a7bb9bdeeda9194ab762d5cb1a72478b5e14de81e0e20a8f4b65cd
+libXext-devel        1.3.3-3.el7            a393ca6681725798d068fd5c4dbb9fab678f6955e10b1b368c96b96b76a8b54b
+libX11-devel         1.6.7-5.el7_9          374f721b5f41a11a081cd23537162130ab654a02ece3e8c55f3840ecd8f839a0
+libxcb-devel         1.13-1.el7             9310147f3b3da6584b17a107830a1b3edc98aa35529c81cfffbe1d518adb6524
+libXau-devel         1.0.8-2.1.el7          862b79ad1362233c09b639b175cd7a3ebffc9f64d2b428d06f995927b629dacc
+xorg-x11-proto-devel 2018.4-1.el7           ed33c07dd19aae73edaef6cb5daeca44fae87aa7fba16d5de6aad4c244f5232f
+libSM-devel          1.2.2-2.el7            a68a66992b788372ea747aa5c2375c3b9c867027384dff6a3cf8de47b2f21468
+libICE-devel         1.0.9-9.el7            00c8e2f6e2ef12c3ba6869e08c506b6e33fbd9b600c857dc4cd9e60e103f676d
+libXt-devel          1.1.5-3.el7            1372cb3e743f55ddaa3dfa4c8e5dfbad6e84bd4b3740b1ccdbb130076371c704
+pcre-devel           8.32-17.el7            f93e920d6dea60f7dbd93bb4b2abc21866ce264c408da6538e3ece3824b8b257
+libffi-devel         3.0.13-19.el7          a31ba33f74252929d396e4d8557fe1c40be95d777aad0660771b14f1187b3b2e
+expat-devel          2.1.0-15.el7_9         45f0406fbbb55abe1511ceade8ca9fb297ae44cce197166c9a3f70561dbffc30
+bzip2-devel          1.0.6-13.el7           28e0eef4dfa7e5a79bd4e46a5174091c87027a2b2e33e1e9e19958bcc1ac6700
+graphite2-devel      1.3.10-1.el7_3         0f0ffdc164dc72b02f7de2147b50b1db15f3c5597d6cd34de7788a4804c8da30
+libmount-devel       2.23.2-65.el7_9.1      13f0a70db8c30427ac5dcfc998ed9c2ea98da56b6c4439d62d54bc51fca0c198
+libblkid-devel       2.23.2-65.el7_9.1      a687b481be7d8b127fe830b2c0840854683d1ac18a2c1799d5caac56e8891e8f
+libuuid-devel        2.23.2-65.el7_9.1      edc0594488f23ae7a46857065d3cd4d74e61a711b96dd5b99713419b033816a4
+libselinux-devel     2.5-15.el7             9dc60d56785a112b9eb8cb240a357961e21c144bf5f2f0470d436968922ea9fe
+libsepol-devel       2.5-10.el7             711c4e191d4e07c58387e24c3136e37486f3029e5f8d55f93e935f2c5f297c7b
+fribidi-devel        1.0.2-1.el7_7.1        cca84fc21427c29900270a24712c0f4109d4d881873fa3a5976c276bd27cd423
+zlib-devel           1.2.7-21.el7_9         672e68e45c4b7fe8fc13c9120dc86f63a7501b0671c31efd1bc7fca754bcce6f
+ncurses-devel        5.9-14.20130511.el7_4  1c93fc77242cf1129f1aa44a8e31fa118511681776d17f0ffb2c3e84bb811a6d

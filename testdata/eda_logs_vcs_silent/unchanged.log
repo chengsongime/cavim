@@ -1,0 +1,26 @@
+Command: vcs -full64 -sverilog +lint=all -timescale=1ns/1ps -F /work/proj/p4/d.f \
+-top lint_top -Mdir=/work/proj/p4/n3 -o /work/proj/p4/n3s \
+-l /work/proj/p4/same.log
+                         Chronologic VCS (TM)
+         Version T-2022.06_Full64 -- Fri Dec 25 16:50:10 2026
+
+                    (The notice of the vendor is left out.)
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+The design hasn't changed and need not be recompiled. 
+If you really want to, delete file /work/proj/p4/n3s.daidir/.vcs.timestamp and
+run VCS again.
+

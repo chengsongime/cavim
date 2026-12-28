@@ -1,0 +1,5 @@
+[design]
+vcode = "design.f"
+top = "tb"
+[compilation]
+background_compilation = false

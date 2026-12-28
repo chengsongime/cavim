@@ -1,0 +1,3 @@
+Two variants of one design that both declare module `top`:
+Connect info used to list `top` twice in one JSON object, which Vim rejects
+(E938).  Used by tests/test_connect_dupmod.vim.

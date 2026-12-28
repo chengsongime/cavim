@@ -1,0 +1,251 @@
+What the diagnostics cost, 250 ms for 200 of them after every edit: their ranges
+are converted together (DecodeRanges()) with the lines read once, they are sorted
+only when they are not in order, looked through for duplicates once, and
+UriDecode() no longer goes over a plain name byte by byte.
+b:LspDiagsVersion says which version of the text the diagnostics are for.
+
+diff --git a/autoload/lsp/diag.vim b/autoload/lsp/diag.vim
+--- a/autoload/lsp/diag.vim
++++ b/autoload/lsp/diag.vim
+@@ -158,7 +158,19 @@ enddef
+ 
+ # Sort diagnostics ascending based on line and character offset
+ def SortDiags(diags: list<dict<any>>): list<dict<any>>
+-  return diags->sort(DiagsSortFunc)
++  # Most servers send them in order: calling DiagsSortFunc() for each of them
++  # costs more than all the rest here.
++  var line = -1
++  var character = -1
++  for d in diags
++    var d_start: dict<number> = d.range.start
++    if d_start.line < line || d_start.line == line && d_start.character < character
++      return diags->sort(DiagsSortFunc)
++    endif
++    line = d_start.line
++    character = d_start.character
++  endfor
++  return diags
+ enddef
+ 
+ # Deduplicate diagnostics, if the same diagnostic is sent in
+@@ -459,7 +471,7 @@ enddef
+ # process a diagnostic notification message from the LSP server
+ # Notification: textDocument/publishDiagnostics
+ # Param: PublishDiagnosticsParams
+-export def DiagNotification(lspserver: dict<any>, uri: string, diags_arg: list<dict<any>>, sync_kind: string): void
++export def DiagNotification(lspserver: dict<any>, uri: string, diags_arg: list<dict<any>>, sync_kind: string, version: number = -1): void
+   # Diagnostics are disabled for this server?
+   if !lspserver.fn.featureEnabled('diagnostics')
+     return
+@@ -491,14 +503,7 @@ export def DiagNotification(lspserver: dict<any>, uri: string, diags_arg: list<d
+ 
+   if lspserver.needOffsetEncoding
+     # Decode the position encoding in all the diags
+-    newDiags->map((_, dval) => {
+-	if loaded
+-	  lspserver.fn.decodeRange(bnr, dval.range)
+-	else
+-	  offset.DecodeRangeInLines(lspserver, flines, dval.range)
+-	endif
+-	return dval
+-      })
++    offset.DecodeRanges(lspserver, bnr, newDiags, flines)
+   endif
+ 
+   if lspserver.processDiagHandler != null_function
+@@ -519,11 +524,13 @@ export def DiagNotification(lspserver: dict<any>, uri: string, diags_arg: list<d
+ 
+   # store the diagnostic for each line separately
+   var diagsByLnum: dict<list<dict<any>>> = {}
++  var clamped: bool = false
+   for diag in dedupedDiags
+     var d_start = diag.range.start
+     if d_start.line + 1 > lastlnum
+       # Make sure the line number is a valid buffer line number
+       d_start.line = lastlnum - 1
++      clamped = true
+     endif
+ 
+     var lnum = d_start.line + 1
+@@ -539,7 +546,11 @@ export def DiagNotification(lspserver: dict<any>, uri: string, diags_arg: list<d
+   serverDiagsByLnum[serverId] = diagsByLnum
+ 
+   var joinedServerDiags: list<dict<any>> = []
+-  for kndDiags in serverDiags->values()
++  if serverDiags->len() == 1 && !clamped
++    # the usual case: just the ones de-duplicated above
++    joinedServerDiags->extend(dedupedDiags)
++  endif
++  for kndDiags in joinedServerDiags->empty() ? serverDiags->values() : []
+     # De-duplicate diagnostics across push and pull for each server
+     var dedupedServerDiags = []
+     for diags in kndDiags->values()
+@@ -564,6 +575,11 @@ export def DiagNotification(lspserver: dict<any>, uri: string, diags_arg: list<d
+   # server's answer to an edit (b:LspDiagsSeq grows by one each time).
+   setbufvar(bnr, 'LspDiagsSeq', getbufvar(bnr, 'LspDiagsSeq', 0) + 1)
+ 
++  # The version of the text (lspserver.syncedBuffers) they are for.  A server
++  # that does not tell is taken to be up to date.
++  setbufvar(bnr, 'LspDiagsVersion', version >= 0 ? version
++    : lspserver.syncedBuffers->get(bnr, {})->get('version', 0))
++
+   # Notify user scripts that diags has been updated
+   if exists('#User#LspDiagsUpdated')
+     :doautocmd <nomodeline> User LspDiagsUpdated
+diff --git a/autoload/lsp/handlers.vim b/autoload/lsp/handlers.vim
+--- a/autoload/lsp/handlers.vim
++++ b/autoload/lsp/handlers.vim
+@@ -15,7 +15,9 @@ import './protocol.vim'
+ # Param: PublishDiagnosticsParams
+ def ProcessDiagNotif(lspserver: dict<any>, reply: dict<any>): void
+   var params = reply.params
+-  diag.DiagNotification(lspserver, params.uri, params.diagnostics, 'push')
++  var version: any = params->get('version', v:null)
++  diag.DiagNotification(lspserver, params.uri, params.diagnostics, 'push',
++    version->type() == v:t_number ? version : -1)
+ enddef
+ 
+ # Convert LSP message type to a string
+diff --git a/autoload/lsp/offset.vim b/autoload/lsp/offset.vim
+--- a/autoload/lsp/offset.vim
++++ b/autoload/lsp/offset.vim
+@@ -46,22 +46,27 @@ export def DecodePosition(lspserver: dict<any>, bnr: number, pos: dict<number>)
+     endif
+ 
+     :silent! bnr->bufload()
+-    DecodePositionInText(lspserver, bnr->getbufline(pos.line + 1)->get(0, ''), pos)
++    DecodePositionInText(lspserver.posEncoding,
++			 bnr->getbufline(pos.line + 1)->get(0, ''), pos)
+   endif
+ enddef
+ 
+ # Decode "pos" like DecodePosition(), with "text" as the text of its line.
+-def DecodePositionInText(lspserver: dict<any>, text: string, pos: dict<number>)
++#
++# Takes the encoding, not the server: this is called for every position in a
++# reply, and Vim walks all the values in a Dict argument.
++def DecodePositionInText(posEncoding: number, text: string, pos: dict<number>)
+   if has('patch-9.0.1629')
+-    # If the line is empty then don't decode the character position.
+-    if text->empty()
++    # Nothing before the first character.  If the line is empty then don't
++    # decode the character position.
++    if pos.character == 0 || text->empty()
+       return
+     endif
+ 
+     # If the character position is out-of-bounds, then don't decode the
+     # character position.
+     var textLen = 0
+-    if lspserver.posEncoding == 16
++    if posEncoding == 16
+       textLen = text->strutf16len(true)
+     else
+       textLen = text->strlen()
+@@ -74,7 +79,7 @@ def DecodePositionInText(lspserver: dict<any>, text: string, pos: dict<number>)
+     if pos.character == textLen
+       pos.character = text->strchars()
+     else
+-      if lspserver.posEncoding == 16
++      if posEncoding == 16
+ 	pos.character = text->charidx(pos.character, true, true)
+       else
+ 	pos.character = text->charidx(pos.character, true)
+@@ -117,18 +122,27 @@ export def DecodeRange(lspserver: dict<any>, bnr: number,
+   endif
+ enddef
+ 
+-# Decode "range" like DecodeRange(), with "lines" as the text of the file.
+-# Used for a buffer that is not loaded: loading it would run its BufRead
+-# autocmds from a channel callback.
+-export def DecodeRangeInLines(lspserver: dict<any>, lines: list<string>,
+-			      range: dict<dict<number>>)
++# Decode the "range" of all the "items" like DecodeRange().  For a buffer that
++# is not loaded, "lines" is the text of the file: loading the buffer would run
++# its BufRead autocmds from a channel callback.
++export def DecodeRanges(lspserver: dict<any>, bnr: number,
++			items: list<dict<any>>, lines: list<string>)
+   if has('patch-9.0.1629')
+-    if lspserver.posEncoding == 32
++    var posEncoding: number = lspserver.posEncoding
++    if posEncoding == 32
+       return
+     endif
+ 
+-    DecodePositionInText(lspserver, lines->get(range.start.line, ''), range.start)
+-    DecodePositionInText(lspserver, lines->get(range.end.line, ''), range.end)
++    var loaded: bool = bnr->bufloaded()
++    for item in items
++      for pos in [item.range.start, item.range.end]
++	if pos.character > 0
++	  DecodePositionInText(posEncoding,
++	      loaded ? bnr->getbufline(pos.line + 1)->get(0, '')
++		     : lines->get(pos.line, ''), pos)
++	endif
++      endfor
++    endfor
+   endif
+ enddef
+ 
+diff --git a/autoload/lsp/util.vim b/autoload/lsp/util.vim
+--- a/autoload/lsp/util.vim
++++ b/autoload/lsp/util.vim
+@@ -111,44 +111,22 @@ enddef
+ 
+ # convert an url encoded string to a normal string
+ def UriDecode(str: string): string
+-  var parts: list<string> = []
+-  var i: number = 0
+-  var byte_array: list<number> = []
+-  var str_len = strlen(str)
+-
+-  while i < str_len
+-    # Use byte-level operations since we're dealing with percent-encoded bytes
+-    var ch = strpart(str, i, 1)
+-    if ch == '%' && i + 2 < str_len
+-      var hex = strpart(str, i + 1, 2)
+-      # Check if the next two characters are valid hex digits
+-      if hex =~# '^[0-9A-Fa-f]\{2}$'
+-        byte_array->add(str2nr(hex, 16))
+-        i += 3
+-        continue
+-      endif
+-    endif
+-
+-    # If we have accumulated bytes, convert them to a UTF-8 string
+-    if !byte_array->empty()
+-      for byte in byte_array
+-        parts->add(printf('%c', byte))
+-      endfor
+-      byte_array = []
+-    endif
+-
+-    parts->add(ch)
+-    i += 1
+-  endwhile
+-
+-  # Handle any remaining bytes at the end
+-  if !byte_array->empty()
+-    for byte in byte_array
+-      parts->add(printf('%c', byte))
+-    endfor
++  # Every location in a reply comes through here: only look at the escapes.
++  if str->stridx('%') < 0
++    return str
+   endif
+ 
+-  return parts->join('')
++  var parts: list<string> = str->split('%', true)
++  var result: string = parts[0]
++  for part in parts[1 : ]
++    if part =~# '^\x\x'
++      # printf() makes a byte of it, together they are the UTF-8 text
++      result ..= printf('%c', part->strpart(0, 2)->str2nr(16)) .. part->strpart(2)
++    else
++      result ..= '%' .. part
++    endif
++  endfor
++  return result
+ enddef
+ 
+ # Convert a LSP file URI (file://<absolute_path>) to a Vim file name

@@ -1,0 +1,50 @@
+Inlay hints: show only the reply for the current text.  A reply for an
+older changedtick is dropped (its positions are stale and a newer request
+follows), and an empty reply clears the old hints instead of leaving them.
+
+diff -ru a/autoload/lsp/inlayhints.vim b/autoload/lsp/inlayhints.vim
+--- a/autoload/lsp/inlayhints.vim
++++ b/autoload/lsp/inlayhints.vim
+@@ -31,18 +31,25 @@
+ 
+ # LSP inlay hints reply message handler
+ export def InlayHintsReply(lspserver: dict<any>, inlayHints: any,
+-                           inlayHintsError: dict<any>, bnr: number)
++                           inlayHintsError: dict<any>, bnr: number,
++                           tick: number = -1)
+   # Handle inlay hints error
+   if !inlayHintsError->empty()
+     lspserver.traceLog($'Inlay hints failed: {inlayHintsError.message}')
+     return
+   endif
+ 
+-  if inlayHints->empty()
++  # A reply for an older version of the text: its positions are stale, and a
++  # request for the current text follows.  Only the latest one is shown.
++  if tick != -1 && (!bnr->bufloaded() || bnr->getbufvar('changedtick') != tick)
+     return
+   endif
+ 
++  # No hints for this text: clear the old ones (they would be stale).
+   InlayHintsClear(bnr)
++  if inlayHints->empty()
++    return
++  endif
+ 
+   if mode() != 'n'
+     # Update inlay hints only in normal mode
+diff -ru a/autoload/lsp/lspserver.vim b/autoload/lsp/lspserver.vim
+--- a/autoload/lsp/lspserver.vim
++++ b/autoload/lsp/lspserver.vim
+@@ -1878,8 +1878,10 @@
+   else
+     msg = 'textDocument/inlayHint'
+   endif
++  # The reply is for the text as it is now: remember which version.
++  var tick: number = bnr->getbufvar('changedtick')
+   var reply = lspserver.rpc_a(msg, param, (_, reply, error) => {
+-    inlayhints.InlayHintsReply(lspserver, reply, error, bnr)
++    inlayhints.InlayHintsReply(lspserver, reply, error, bnr, tick)
+   })
+ enddef
+ 

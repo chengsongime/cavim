@@ -1,0 +1,68 @@
+The outline window (tests/test_nav.vim):
+- each kind of symbols of a module was indented two columns more than the kind
+  before it, so the last ones were cut off, or hidden in a fold;
+- option outlineKinds: what the kinds are called, and their order (a dictionary
+  has none);
+- no "--No lines in buffer--" when it is filled.
+
+--- a/autoload/lsp/options.vim
++++ b/autoload/lsp/options.vim
+@@ -130,6 +130,10 @@
+   # Open outline window on right side
+   outlineOnRight: false,
+ 
++  # Titles of the symbol kinds in the outline window, in their order:
++  # [['Variable', 'Signals'], ...]
++  outlineKinds: [],
++
+   # Outline window size
+   outlineWinSize: 20,
+ 
+--- a/autoload/lsp/outline.vim
++++ b/autoload/lsp/outline.vim
+@@ -92,8 +92,20 @@
+ 			lnumMap: list<dict<any>>,
+ 			children: bool,
+ 			ascii: bool)
+-  var prefix: string = pfx .. '  '
+-  for [symType, symbols] in symbolTypeTable->items()
++  # The kinds in the order and with the titles of the option, others after them.
++  var titles: dict<string> = {}
++  var kinds: list<string> = []
++  for [kind, title] in opt.lspOptions.outlineKinds
++    titles[kind] = title
++    if symbolTypeTable->has_key(kind)
++      kinds->add(kind)
++    endif
++  endfor
++  kinds->extend(symbolTypeTable->keys()->filter((_, k) => !titles->has_key(k)))
++  for symType in kinds
++    var symbols = symbolTypeTable[symType]
++    # Each kind starts at the indent of this level again.
++    var prefix: string = pfx .. '  '
+     if !children
+       # Add an empty line for the top level symbol types. For types in the
+       # children symbols, don't add the empty line.
+@@ -101,10 +113,10 @@
+       lnumMap->extend([{}])
+     endif
+     if children
+-      text->extend([$"{prefix}{symType}"])
++      text->extend([$"{prefix}{titles->get(symType, symType)}"])
+       prefix ..= '  '
+     else
+-      text->extend([$"{symType}@"])
++      text->extend([$"{titles->get(symType, symType)}@"])
+     endif
+     lnumMap->extend([{}])
+     for s in symbols
+@@ -151,7 +163,8 @@
+   endif
+ 
+   :setlocal modifiable
+-  deletebufline('', 1, '$')
++  # No "--No lines in buffer--".
++  :silent deletebufline('', 1, '$')
+   setline(1, ['# LSP Outline View',
+ 		$'# {fname->fnamemodify(":t")} ({fname->fnamemodify(":h")})'])
+ 

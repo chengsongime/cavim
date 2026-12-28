@@ -1,0 +1,6 @@
+# RTL alone: its top is the root of the waveform paths
+[design]
+vcode = ["dsp.sv"]
+
+[eda.wave_scope]
+DSP = "/tb_dsp/U_DUT"

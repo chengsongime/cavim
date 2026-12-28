@@ -1,0 +1,64 @@
+Three defects around 0008-incremental-sync.patch.
+
+The unbuffered listener's arguments were reachable only through the listener,
+which Vim's garbage collector does not look at (set_ref_in_buffers() knows
+b_listener, not b_sync_listener).  It runs when Vim is idle for 'updatetime';
+the next change used freed memory and Vim crashed (tests/test_listener_gc.vim).
+
+A buffer that is read again (:edit!, a reload after git checkout, :bdelete and
+:edit) tells no listener.  With the same number of lines the server kept the
+old text, and formatting wrote its lines back (tests/test_reload.vim).
+
+":bdelete" drops the listener with the buffer's variables, but the client took
+the buffer for attached when it was opened again: no edit reached the server,
+and :Format deleted lines typed since.  Attach such a buffer anew.
+
+--- a/autoload/lsp/lsp.vim
++++ b/autoload/lsp/lsp.vim
+@@ -570,6 +570,9 @@
+   endtry
+   var listenerIds = bnr->getbufvar('LspListenerIds', [])
+   setbufvar(bnr, 'LspListenerIds', listenerIds + [listenerId])
++  # Vim's garbage collector does not look at unbuffered listeners: without
++  # another reference the arguments are freed and the next change crashes Vim.
++  setbufvar(bnr, 'LspListenerRefs', bnr->getbufvar('LspListenerRefs', []) + [Listener])
+ enddef
+ 
+ def RemoveBufListener(bnr: number): void
+@@ -577,6 +580,7 @@
+     listener_remove(listenerId)
+   endfor
+   setbufvar(bnr, 'LspListenerIds', [])
++  setbufvar(bnr, 'LspListenerRefs', [])
+ enddef
+ 
+ # LspAttached autocmd per buffer state
+@@ -717,6 +721,14 @@
+     return
+   endif
+ 
++  # ":bdelete" and ":edit" again: Vim has dropped the buffer's listener, options
++  # and mappings with its variables.  Start from scratch.
++  if bnr->getbufvar('LspListenerRefs', [])->empty()
++      && buf.BufLspServersGet(bnr)->copy()->filter((_, lspsrv) =>
++	!lspsrv->empty() && lspsrv.syncedBuffers->has_key(bnr))->len() > 0
++    RemoveFile(bnr)
++  endif
++
+   # Start all the lsp servers registered for this buffer file type (if needed)
+   var attachedServerIds: list<number> = buf.BufLspServersGet(bnr)
+     ->copy()
+@@ -729,7 +741,12 @@
+     endif
+ 
+     if attachedServerIds->index(lspserver.id) != -1
+-      # This server is already attached to the buffer
++      # This server is already attached to the buffer: the file was read again,
++      # which listeners are not told.  Send the whole text.
++      if lspserver.syncedBuffers->has_key(bnr)
++        lspserver.syncedBuffers[bnr].lines = -1
++        lspserver.fn.textdocDidChange(bnr)
++      endif
+       continue
+     endif
+ 

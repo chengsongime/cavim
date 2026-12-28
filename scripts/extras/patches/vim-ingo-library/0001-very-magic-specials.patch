@@ -1,0 +1,16 @@
+Very-magic conversion escaped every non-word character, so \v\d{2,3}
+became \d\{2\,3\} (E554) and \v{-} became \{\-}.  Only the characters
+that need a backslash in magic mode are special in \v for this purpose;
+others (, - : ; ' " # ! / space) are literal in both.
+
+--- a/autoload/ingo/regexp/magic.vim
++++ b/autoload/ingo/regexp/magic.vim
+@@ -39,7 +39,7 @@
+     return a:pattern =~# s:magicAtomsExpr
+ endfunction
+ let s:specialSearchCharacterExpressions = {
+-\   'v': '\W',
++\   'v': '[\\^$.*[~(){}|+?=@%<>&]',
+ \   'm': '[\\^$.*[~]',
+ \   'M': '[\\^$]',
+ \   'V': '\\',

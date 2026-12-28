@@ -1,0 +1,32 @@
+The first command typed after a file is opened no longer waits for a key
+(tests/test_first_command.vim).
+
+Vim compiles a :def function when it is first called.  Reading a "=> {" block
+lambda then turns its flag msg_scroll on and leaves it on.  In a channel
+callback nothing turns it off again, so the next command that is typed ends in
+"Press ENTER" (Vim 9.1 and 9.2.1512, get_function_body()).  SendAleDiags() is
+compiled with the first diagnostics, whether ALE is there or not.  An expression
+instead of a block does not do that.
+
+--- a/autoload/lsp/diag.vim
++++ b/autoload/lsp/diag.vim
+@@ -420,14 +420,15 @@
+ 
+   # Convert to Ale's diagnostics format (:h ale-loclist-format)
+   ale#other_source#ShowResults(bnr, 'lsp',
+-    diagsMap[bnr].sortedDiagnostics->mapnew((_, v) => {
+-     return {text: v.message,
++    # Not a "{" block: compiled in a callback, one makes the next
++    # typed command wait for a key (Vim leaves msg_scroll on).
++    diagsMap[bnr].sortedDiagnostics->mapnew((_, v) => ({
++             text: v.message,
+              lnum: v.range.start.line + 1,
+              col: util.GetLineByteFromPos(bnr, v.range.start) + 1,
+              end_lnum: v.range.end.line + 1,
+              end_col: util.GetLineByteFromPos(bnr, v.range.end) + 1,
+-             type: "EWIH"[get(v, "severity", 1) - 1]}
+-    })
++             type: "EWIH"[get(v, "severity", 1) - 1]}))
+   )
+ enddef
+ 

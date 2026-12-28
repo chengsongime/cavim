@@ -1,0 +1,400 @@
+What an edit costs.  The changed lines come from Vim's listener instead of a
+diff() of the whole buffer with a copy of it, for every change: 18 s for undoing
+a ":%s" on 6000 lines.  The changes are collected and sent before the next
+message, at the latest after 10 ms; when what the listener reported does not add
+up the whole text is sent.  ":write" sends nothing: the text did not change.
+b:changedtick is the document version, as before.
+The listener is unbuffered (Vim 9.1.1202): buffered, Vim compares each change
+with all the ones before it.
+
+diff --git a/autoload/lsp/lsp.vim b/autoload/lsp/lsp.vim
+--- a/autoload/lsp/lsp.vim
++++ b/autoload/lsp/lsp.vim
+@@ -558,12 +558,16 @@ enddef
+ def AddBufListener(lspserver: dict<any>, bnr: number): void
+   # Add a per-buffer listener so incremental text changes are pushed to the
+   # server and pull diagnostics are debounced from edits.
+-  var listenerId = listener_add((_bnr: number, start: number, end: number, added: number, changes: list<dict<number>>) => {
+-    lspserver.fn.textdocDidChange(bnr)
+-    if lspserver.isDiagnosticsProvider
+-      lspserver.fn.queuePullDiagnostics(bnr)
+-    endif
+-  }, bnr)
++  var server: list<dict<any>> = [lspserver]
++  var Listener = function(lserver.BufferChanged, [server, bnr])
++  # Unbuffered: Vim compares every change with all the ones it still holds
++  # back, so undoing 6000 changed lines takes it 0.8 s.
++  var listenerId: number
++  try
++    listenerId = call('listener_add', [Listener, bnr, true])
++  catch /^Vim\%((\S\+)\)\=:E118:/
++    listenerId = listener_add(Listener, bnr)
++  endtry
+   var listenerIds = bnr->getbufvar('LspListenerIds', [])
+   setbufvar(bnr, 'LspListenerIds', listenerIds + [listenerId])
+ enddef
+diff --git a/autoload/lsp/lspserver.vim b/autoload/lsp/lspserver.vim
+--- a/autoload/lsp/lspserver.vim
++++ b/autoload/lsp/lspserver.vim
+@@ -465,6 +465,7 @@ enddef
+ 
+ # Send a notification message to the language server
+ def SendNotification(lspserver: dict<any>, method: string, params: any = {})
++  SendChanges(lspserver)
+   var notif: dict<any> = CreateNotification(lspserver, method)
+   notif.params->extend(params)
+   lspserver.fn.sendMessage(notif)
+@@ -511,6 +512,8 @@ enddef
+ # Send a sync RPC request message to the LSP server and return the received
+ # reply.  In case of an error, an empty Dict is returned.
+ def Rpc(lspserver: dict<any>, method: string, params: any, opts: dict<any> = {}): dict<any>
++  SendChanges(lspserver)
++
+   var req: dict<any> = {method: method}
+ 
+   # "params": null is invalid, leave it out
+@@ -613,6 +616,8 @@ enddef
+ # Returns the LSP message id.  This id can be used to cancel the RPC request
+ # (if needed).  Returns -1 on error.
+ def AsyncRpc(lspserver: dict<any>, method: string, params: any, Cbfunc: func): number
++  SendChanges(lspserver)
++
+   var req = {
+     method: method,
+     params: params
+@@ -730,34 +735,43 @@ def BufferText(bnr: number): string
+   return LinesText(bnr->getbufline(1, '$'), bnr->getbufvar('&eol'))
+ enddef
+ 
+-def HunkText(newBufLines: list<string>, hunk: dict<number>, hasEol: bool): string
+-  if hunk.to_count == 0
+-    return ''
+-  endif
+-
+-  var lastIdx = hunk.to_idx + hunk.to_count - 1
+-  var text = newBufLines[hunk.to_idx : lastIdx]->join("\n")
+-  # Append a newline when there is more buffer content after this hunk (so
+-  # the replaced range boundary falls between lines), or when the buffer has
+-  # a trailing end-of-line and this hunk reaches the last line.
+-  if lastIdx < newBufLines->len() - 1 || hasEol
+-    text ..= "\n"
+-  endif
+-  return text
++# Remember what the server has of buffer "bnr" once it got the text of now:
++# the version it got it as, the change number at which the buffer still has
++# that text, the number of lines and 'endofline'.  "first", "oldEnd"
++# and "newEnd" collect the changes since then: lines [first, oldEnd) of that
++# text are now lines [first, newEnd).
++def SetSynced(lspserver: dict<any>, bnr: number, lines: number, eol: bool)
++  var tick: number = bnr->getbufvar('changedtick')
++  lspserver.syncedBuffers[bnr] = {
++    version: tick,
++    tick: tick,
++    lines: lines,
++    eol: eol ? 1 : 0,
++    first: 0,
++    oldEnd: 0,
++    newEnd: 0,
++  }
+ enddef
+ 
+-# Length of "line" in the position encoding negotiated with the server
+-# ("posEncoding": 8, 16 or 32).  Used to anchor a range to the end of a line
+-# that only exists in a cached (old-document) snapshot, so
+-# offset.EncodePosition() (which reads the live buffer) doesn't apply.
+-def EncodedLineLen(lspserver: dict<any>, line: string): number
+-  if lspserver.posEncoding == 8
+-    return line->strlen()
+-  elseif lspserver.posEncoding == 16
+-    return line->strutf16len(true)
+-  else
+-    return line->strchars()
+-  endif
++# Add "changes" (from the listener) to the ones collected in "synced".
++def CollectChanges(synced: dict<number>, changes: list<dict<number>>)
++  for change in changes
++    if synced.first == 0
++      synced.first = change.lnum
++      synced.oldEnd = change.end
++      synced.newEnd = change.end
++    endif
++    # The numbers of a change are those of the text just before it.
++    synced.first = min([synced.first, change.lnum])
++    if change.end > synced.newEnd
++      synced.oldEnd += change.end - synced.newEnd
++      synced.newEnd = change.end
++    endif
++    synced.newEnd += change.added
++    if change.end + change.added < change.lnum
++      synced.lines = -1		# makes no sense: never adds up
++    endif
++  endfor
+ enddef
+ 
+ # Send a file/document opened notification to the language server.
+@@ -775,8 +789,7 @@ def TextdocDidOpen(lspserver: dict<any>, bnr: number, ftype: string): void
+   endif
+ 
+   var newBufLines = bnr->getbufline(1, '$')
+-  lspserver.cachedBufferContent[bnr] = newBufLines
+-  lspserver.cachedBufferEol[bnr] = bnr->getbufvar('&eol')
++  SetSynced(lspserver, bnr, newBufLines->len(), bnr->getbufvar('&eol'))
+ 
+   if !lspserver.supportsDidOpenClose
+     return
+@@ -807,12 +820,11 @@ def TextdocDidClose(lspserver: dict<any>, bnr: number): void
+   if lspserver.supportsDidOpenClose
+     lspserver.fn.sendNotification('textDocument/didClose', params)
+   endif
+-  if lspserver.cachedBufferContent->has_key(bnr)
+-    lspserver.cachedBufferContent->remove(bnr)
+-  endif
+-  if lspserver.cachedBufferEol->has_key(bnr)
+-    lspserver.cachedBufferEol->remove(bnr)
+-  endif
++  for state in [lspserver.syncedBuffers, lspserver.changedBuffers]
++    if state->has_key(bnr)
++      state->remove(bnr)
++    endif
++  endfor
+   if lspserver.diagnosticResultIds->has_key(bnr)
+     lspserver.diagnosticResultIds->remove(bnr)
+   endif
+@@ -949,9 +961,80 @@ def PullDiagnostics(lspserver: dict<any>, bnr: number)
+   endif
+ enddef
+ 
+-# Send a file/document change notification to the language server.
+-# Params: DidChangeTextDocumentParams
++# Bring the server up to date with the text of buffer "bnr" now.
+ def TextdocDidChange(lspserver: dict<any>, bnr: number): void
++  SendChange(lspserver, bnr)
++enddef
++
++# Listener for the changes in buffer "bnr".  They are collected and go to the
++# server before the next request or notification, at the latest in a moment: a
++# macro or ":g" makes thousands of changes, and the server would answer each
++# with diagnostics.
++#
++# Vim calls this for every single change.  The server comes in a list with a
++# declared item type: Vim walks all the values in a "dict<any>" argument.
++export def BufferChanged(server: list<dict<any>>, bnr: number, _bnr: number,
++			 _start: number, _end: number, _added: number,
++			 changes: list<dict<number>>)
++  var lspserver = server[0]
++  if lspserver.syncedBuffers->has_key(bnr)
++    var synced: dict<number> = lspserver.syncedBuffers[bnr]
++    if synced.first != 0 && changes->len() == 1
++      # One of many lines (:g, setline() with a list): covered already.
++      var change = changes[0]
++      if change.added == 0 && change.lnum >= synced.first
++	  && change.end <= synced.newEnd && !lspserver.isDiagnosticsProvider
++	return
++      endif
++    endif
++    if synced.tick == bnr->getbufvar('changedtick')
++      # sent already, before Vim told about it
++      return
++    endif
++    CollectChanges(synced, changes)
++  endif
++  lspserver.changedBuffers[bnr] = true
++  if lspserver.changeTimer == -1
++    lspserver.changeTimer = timer_start(10, function(SendDueChanges, [lspserver]))
++  endif
++  if lspserver.isDiagnosticsProvider
++    lspserver.fn.queuePullDiagnostics(bnr)
++  endif
++enddef
++
++# Send the changes collected for all buffers.  Called before every message, so
++# that the server answers for the text the user sees.
++def SendChanges(lspserver: dict<any>)
++  if lspserver.syncedBuffers->has_key(bufnr())
++    listener_flush()
++  endif
++  if lspserver.changeTimer != -1
++    timer_stop(lspserver.changeTimer)
++    lspserver.changeTimer = -1
++  endif
++  if lspserver.changedBuffers->empty()
++    return
++  endif
++  var bufs = lspserver.changedBuffers->keys()->map((_, k) => str2nr(k))
++  lspserver.changedBuffers = {}
++  for bnr in bufs
++    if bnr->bufloaded()
++      SendChange(lspserver, bnr)
++    endif
++  endfor
++enddef
++
++def SendDueChanges(lspserver: dict<any>, _: number)
++  if lspserver.running
++    SendChanges(lspserver)
++  endif
++enddef
++
++# Send a file/document change notification to the language server: the lines
++# that changed, or the whole text when what the listener reported does not add
++# up (or when the option "incrementalSync" is off).
++# Params: DidChangeTextDocumentParams
++def SendChange(lspserver: dict<any>, bnr: number): void
+   # Notification: 'textDocument/didChange'
+   # Params: DidChangeTextDocumentParams
+ 
+@@ -961,78 +1044,58 @@ def TextdocDidChange(lspserver: dict<any>, bnr: number): void
+     return
+   endif
+ 
+-  var contentChanges: list<dict<any>>
++  # The server has this very text (it also drops a change whose version it has
++  # seen already).
++  var tick: number = bnr->getbufvar('changedtick')
++  var synced: dict<number> = lspserver.syncedBuffers->get(bnr, {})
++  if !synced->empty() && synced.tick == tick
++    return
++  endif
+ 
+-  if textDocumentSync == protocol.TextDocumentSyncKindFull
+-	|| !opt.lspOptions.incrementalSync
+-    # TextDocumentSyncKind: Full — send the entire buffer on every change.
+-    contentChanges = [{text: BufferText(bnr)}]
+-  elseif exists_compiled('*diff')
+-    # TextDocumentSyncKind: Incremental — send only the changed lines.
+-    var newBufLines = bnr->getbufline(1, '$')
+-    var hasEol = bnr->getbufvar('&eol')
+-    var cachedBufferContent = lspserver.cachedBufferContent
+-    var cachedBufferEol = lspserver.cachedBufferEol
+-    if cachedBufferContent->has_key(bnr)
+-	&& cachedBufferEol[bnr] == hasEol
+-      # Compute line-level diffs against the last snapshot and convert each
+-      # hunk into an LSP TextDocumentContentChangeEvent.  Hunks are emitted
+-      # bottom-up: the LSP spec applies contentChanges entries sequentially,
+-      # so a top-down hunk's range would be interpreted against a document
+-      # already shifted by an earlier hunk in the same notification.
+-      contentChanges = []
+-      var oldBufLines = cachedBufferContent[bnr]
+-      var oldLineCount = oldBufLines->len()
+-      var diffs = diff(oldBufLines, newBufLines, {output: 'indices'})
+-      for hunk in diffs->copy()->reverse()
+-	var startLine = hunk.from_idx
+-	var startChar = 0
+-	var endLine = hunk.from_idx + hunk.from_count
+-	var endChar = 0
+-	var text = HunkText(newBufLines, hunk, hasEol)
+-	if !hasEol && endLine == oldLineCount
+-	  # The old document has no trailing newline, so
+-	  # {line: oldLineCount, character: 0} isn't a valid position in it;
+-	  # anchor to the end of the last line instead.  When the hunk
+-	  # doesn't start at the first line, pull the start back over the
+-	  # newline that precedes it too, so that line's break is removed.
+-	  endLine = oldLineCount - 1
+-	  endChar = EncodedLineLen(lspserver, oldBufLines[endLine])
+-	  if startLine > 0
+-	    startLine -= 1
+-	    startChar = EncodedLineLen(lspserver, oldBufLines[startLine])
+-	    if !text->empty()
+-	      text = "\n" .. text
+-	    endif
+-	  endif
+-	endif
+-	contentChanges->add({
+-	  range: {
+-	    start: {line: startLine, character: startChar},
+-	    end:   {line: endLine, character: endChar}
+-	  },
+-	  text: text
+-	})
+-      endfor
+-    else
+-      # No cached snapshot available, or its line-ending state doesn't
+-      # match the current buffer (the old-document end-of-file math above
+-      # would be wrong); fall back to a full-text change.
+-      contentChanges = [{text: LinesText(newBufLines, hasEol)}]
++  var hasEol: bool = bnr->getbufvar('&eol')
++  var contentChanges: list<dict<any>>
++  var lines: number = bnr == bufnr() ? line('$') : bnr->getbufinfo()[0].linecount
++
++  if !synced->empty() && synced.first == 0 && synced.lines == lines
++      && synced.eol == (hasEol ? 1 : 0)
++    # Vim reported no change: ":write" counts in 'changedtick', too.
++    synced.tick = tick
++    return
++  endif
++
++  if textDocumentSync != protocol.TextDocumentSyncKindFull
++      && opt.lspOptions.incrementalSync
++      && !synced->empty() && synced.first >= 1 && synced.eol == (hasEol ? 1 : 0)
++      && (hasEol || synced.oldEnd <= synced.lines)
++    # TextDocumentSyncKind: Incremental.  An emptied buffer still has one line:
++    # it does not add up.
++    var first: number = synced.first
++    var newEnd: number = synced.newEnd
++    if synced.lines + newEnd - synced.oldEnd == lines && newEnd <= lines + 1
++      contentChanges = [{
++	range: {
++	  start: {line: first - 1, character: 0},
++	  end: {line: synced.oldEnd - 1, character: 0}
++	},
++	text: first < newEnd
++		? bnr->getbufline(first, newEnd - 1)->join("\n") .. "\n" : ''
++      }]
++      SetSynced(lspserver, bnr, lines, hasEol)
+     endif
+-    cachedBufferContent[bnr] = newBufLines
+-    cachedBufferEol[bnr] = hasEol
+   endif
+ 
+   if contentChanges->empty()
+-    return
++    # Send the entire buffer.
++    var newBufLines = bnr->getbufline(1, '$')
++    contentChanges = [{text: LinesText(newBufLines, hasEol)}]
++    SetSynced(lspserver, bnr, newBufLines->len(), hasEol)
+   endif
+ 
+   var params = {
+     textDocument: {
+       uri: util.LspBufnrToUri(bnr),
+       # Use Vim 'changedtick' as the LSP document version number
+-      version: bnr->getbufvar('changedtick')
++      version: tick
+     },
+     contentChanges: contentChanges
+   }
+@@ -2688,6 +2751,8 @@ enddef
+ export def NewLspServer(serverParams: dict<any>): dict<any>
+   # With a declared type, see Output_cb().
+   var messages: list<string> = []
++  var syncedBuffers: dict<dict<number>> = {}
++  var changedBuffers: dict<bool> = {}
+   var lspserver: dict<any> = {
+     id: GetUniqueServerId(),
+     name: serverParams.name,
+@@ -2731,8 +2796,9 @@ export def NewLspServer(serverParams: dict<any>): dict<any>
+     runUnlessSearchFiles: serverParams.runUnlessSearch->deepcopy(),
+     selection: {},
+     signaturePopup: -1,
+-    cachedBufferContent: {},
+-    cachedBufferEol: {},
++    syncedBuffers: syncedBuffers,
++    changedBuffers: changedBuffers,
++    changeTimer: -1,
+     syncInit: serverParams.syncInit,
+     traceLevel: serverParams.traceLevel,
+     typeHierFilePopup: -1,
+diff --git a/autoload/lsp/options.vim b/autoload/lsp/options.vim
+--- a/autoload/lsp/options.vim
++++ b/autoload/lsp/options.vim
+@@ -258,10 +258,6 @@ export def OptionsSet(opts: dict<any>)
+   if !has('patch-9.0.1157')
+     lspOptions.showDiagWithVirtualText = false
+   endif
+-  if !exists('*diff')
+-    # incremental text document sync needs the diff() function
+-    lspOptions.incrementalSync = false
+-  endif
+ 
+   # For faster comparison, convert the 'completionMatcher' option value from a
+   # string to a number.

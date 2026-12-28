@@ -1,0 +1,11 @@
+[design]
+vcode = [
+  "+define+A=1",
+  "+incdir+inc+/abs/inc",   # don't drop
+  "-v lib/cell.v",          # it's "quoted" ]
+  '-y lib',
+  "-sverilog rtl/m1.sv -timescale 1ns/1ps",
+  "$RTL/m2.sv", "/abs/m3.sv",
+  "-f sub.f",
+]   # the end's here
+top = "m1"

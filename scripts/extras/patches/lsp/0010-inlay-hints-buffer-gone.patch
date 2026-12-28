@@ -1,0 +1,18 @@
+Inlay hints: nothing to refresh for a buffer that is gone.  The refresh waits
+300 ms; BufLeave stops only the one of the buffer that is left, so a buffer
+attached in the background and wiped out meanwhile gave "E158: Invalid buffer
+name" from the timer (tests/test_inlay_refresh.vim).
+
+--- a/autoload/lsp/inlayhints.vim
++++ b/autoload/lsp/inlayhints.vim
+@@ -95,6 +95,10 @@
+ 
+ # Timer callback to display the inlay hints.
+ def InlayHintsTimerCb(lspserver: dict<any>, bnr: number, timerid: number)
++  if !bnr->bufloaded()
++    # wiped out or unloaded meanwhile (BufLeave stops only the current buffer's)
++    return
++  endif
+   lspserver.fn.inlayHintsShow(bnr)
+   setbufvar(bnr, 'LspInlayHintsNeedsUpdate', false)
+ enddef

@@ -1,0 +1,89 @@
+# A project that is not in the house style: lower-case names, two blanks, indented
+# module bodies, no #DLY.
+
+[design]
+vcode = "files.f"
+
+[compilation]
+background_compilation = false   # true: semantic diagnostics while you edit; :cvlint and :cvlintall have them either way
+
+[format]
+indent_size = 2
+default_indent_level_inside_outmost_block = 1
+outmost_block_units = "module"                  # class / interface / package bodies stay indented
+column_limit = 100                              # calls, parameter lists and long expressions wrap
+wrap_long_expressions = true                    # a = b && c ... past column 100: break before &&
+keep_breaks_past_limit = true                   # lists and conditions written over lines stay so when too long for one
+multiline_assignment_patterns = true            # '{a: 1,  /  b: 2} written a field a line stays so
+keep_blank_lines_in_parens = true               # blank lines that group ports / connections stay; groups align apart
+enable_format_on_save = false                   # :cvformat formats on demand
+
+[format.statement]
+inline_simple_bodies = true          # always #5 clk = ~clk;  repeat (5) @(posedge clk);  on one line
+case_item_statement_newline = true   # ST_IDLE:  /  if (go) ...  /  else ...  (if under the label)
+assertion_else_inline = true         # assert property (...) else $error("...");  on one line
+wrap_end_else_clauses = false
+
+[format.port_declaration]
+align = true
+align_adaptive = false
+section1_min_width = 1
+section2_min_width = 1
+section3_min_width = 1
+section4_min_width = 1
+section5_min_width = 0
+packed_outlier_width = 16   # one very wide [..:0] does not push every port name right
+
+[format.parameter_declaration]
+align = true   # parameter / localparam: type, [dim], name and = in columns
+
+[format.var_declaration]
+align = true
+align_adaptive = false
+section1_min_width = 1
+section2_min_width = 1
+section3_min_width = 1
+section4_min_width = 0
+
+[format.instance]
+align = true
+align_adaptive = false
+instance_port_name_width = 0
+instance_port_between_paren_width = 0
+
+[lint]
+enable = true
+
+[lint.style]
+trailing_whitespace = true
+non_ascii = "comments"                   # comments in English; "all" also checks code and strings
+
+[lint.naming]
+enable = true
+severity = "warning"
+module_pattern = "^[a-z][a-z0-9_]*$"
+instance_pattern = "^i_[a-z0-9_]+$"
+check_module_filename = true           # module FIFO lives in fifo.sv
+
+[lint.statement]
+enable = true
+severity = "warning"
+no_raw_always = false                    # true: warn about always @(...), for projects that ask for always_ff / always_comb
+no_raw_always_exclude = ["tb/", "tb_*.sv", "*_tb.sv"]   # testbench clocks: always #5 clk = ~clk;
+register_delay = false
+delay_name = "DLY"
+blocking_nonblocking_assignments = true  # this and latch_inference_detection check a plain always @(...) too
+case_missing_default = true
+latch_inference_detection = true
+
+[lint.instance]
+enable = true
+severity = "warning"
+module_instantiation_style = "named"
+
+[autoinst]
+parameters = "all"     # FIFO #(.DATA_WIDTH(8), .ADDR_WIDTH(4)) U_FIFO (...): every parameter, its default
+
+[rtltree]
+show_instance_name = true
+show_file = true

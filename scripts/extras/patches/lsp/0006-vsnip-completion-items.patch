@@ -1,0 +1,204 @@
+vim-vsnip completions without a wait: the text of each snippet is worked out
+here (VsnipText()) for the forms our snippets use.  vsnip builds and walks a
+tree of script objects for it, 10 to 60 ms per snippet, for every snippet that
+matches what the user types.  Other forms still go through vsnip#to_string().
+
+diff --git a/autoload/lsp/snippet.vim b/autoload/lsp/snippet.vim
+--- a/autoload/lsp/snippet.vim
++++ b/autoload/lsp/snippet.vim
+@@ -28,27 +28,163 @@ export def CompletionUltiSnips(prefix: string, items: list<dict<any>>)
+   endfor
+ enddef
+ 
+-# Integration with the vim-vsnip plugin
+-export def CompletionVsnip(items: list<dict<any>>)
+-  def Pattern(abbr: string): string
+-    var chars = escape(abbr, '\/?')->split('\zs')
+-    var chars_pattern = '\%(\V' .. chars->join('\m\|\V') .. '\m\)'
+-    var separator = chars[0] =~ '\a' ? '\<' : ''
+-    return $'{separator}\V{chars[0]}\m{chars_pattern}*$'
++# Text of a snippet as vsnip#to_string() gives it, or null for the forms not
++# handled here (choice, transform, a variable that is unknown or has a
++# default, nesting in a repeated tab stop).  vsnip builds and walks a tree of
++# script objects: 10 to 60 ms per snippet, while the user types.
++export def VsnipText(snippet: string): any
++  var texts: dict<string> = {}		# tab stop -> text of its first use
++
++  # Parse from byte "start" up to the end, or the "}" when "nested".
++  # Returns [text, next byte]; -1 when not handled.
++  def Parse(start: number, nested: bool): list<any>
++    var special = nested ? '[$\\}]' : '[$\\]'
++    var pos = start
++    var out = ''
++    while true
++      var at = snippet->match(special, pos)
++      if at < 0
++	return nested ? ['', -1] : [out .. snippet->strpart(pos), snippet->strlen()]
++      endif
++      out ..= snippet->strpart(pos, at - pos)
++      # Bytes: snippet[at] would count characters.
++      var char = snippet->strpart(at, 1)
++      if char == '}'
++	return [out, at + 1]
++      elseif char == '\'
++	var next = snippet->strpart(at + 1, 1)
++	if next == '$' || next == '}' || next == '\'
++	  out ..= next
++	  pos = at + 2
++	else
++	  out ..= '\'
++	  pos = at + 1
++	endif
++	continue
++      endif
++
++      var m = snippet->matchlist('^\%(\$\(\d\+\)\|\${\(\d\+\):\=}\|\${\(\d\+\):\|\$\(\h\w*\)\|\${\(\h\w*\)}\)',
++				 at)
++      if m->empty()
++	return ['', -1]
++      endif
++      pos = at + m[0]->strlen()
++      var name = m[4] .. m[5]
++      if name != ''
++	var resolver = vsnip#variable#get(name)
++	if resolver->empty()
++	  return ['', -1]
++	endif
++	var value: any = resolver.func({node: {children: []}})
++	if value->type() == v:t_none
++	  value = ''
++	endif
++	var text = $'{value}'
++	if text =~ "\n"
++	  return ['', -1]
++	endif
++	out ..= text
++	continue
++      endif
++
++      var id = string(str2nr(m[1] .. m[2] .. m[3]))
++      var text = ''
++      if m[3] != ''
++	var first = !texts->has_key(id)
++	if first
++	  texts[id] = "\n"		# used inside itself: not handled
++	elseif snippet->strpart(pos)->matchstr('^[^}]*') =~ '\$'
++	  return ['', -1]
++	endif
++	[text, pos] = Parse(pos, true)
++	if pos < 0
++	  return ['', -1]
++	endif
++	if first
++	  texts[id] = text
++	endif
++      elseif !texts->has_key(id)
++	texts[id] = ''
++      endif
++      if texts[id] == "\n"
++	return ['', -1]
++      endif
++      out ..= texts[id]
++    endwhile
++    return ['', -1]
+   enddef
+ 
++  var [text, end] = Parse(0, false)
++  return end < 0 ? null : text
++enddef
++
++# The snippets of the last buffer asked for, ready to match: built again only
++# when vim-vsnip has other sources (it reads a changed file again).  Looking
++# for them takes over 1 ms: once per stay in Insert mode, not for every key.
++var vsnipSources: list<any> = []
++var vsnipItems: list<dict<any>> = []
++var vsnipFor: list<any> = []
++
++augroup LspVsnipSources
++  autocmd!
++  autocmd InsertEnter,BufWritePost * vsnipFor = []
++augroup END
++
++def VsnipItems(): list<dict<any>>
++  if vsnipFor == [bufnr(), &filetype]
++    return vsnipItems
++  endif
++  vsnipFor = [bufnr(), &filetype]
++
++  var sources = vsnip#source#find(bufnr())
++  if sources->len() == vsnipSources->len()
++    var same = true
++    for i in sources->len()->range()
++      if sources[i] isnot vsnipSources[i]
++	same = false
++	break
++      endif
++    endfor
++    if same
++      return vsnipItems
++    endif
++  endif
++
++  vsnipSources = sources
++  vsnipItems = []
++  for item in vsnip#get_complete_items(bufnr())
++    var chars = escape(item.abbr, '\/?')->split('\zs')
++    var chars_pattern = '\%(\V' .. chars->join('\m\|\V') .. '\m\)'
++    var separator = chars[0] =~ '\a' ? '\<' : ''
++    vsnipItems->add({
++      abbr: item.abbr,
++      word: item.word,
++      menu: item.menu,
++      body: item.user_data->json_decode().vsnip.snippet->join("\n"),
++      pattern: $'{separator}\V{chars[0]}\m{chars_pattern}*$',
++    })
++  endfor
++  return vsnipItems
++enddef
++
++# Integration with the vim-vsnip plugin
++export def CompletionVsnip(items: list<dict<any>>)
+   if charcol('.') == 1
+     return
+   endif
+   var starttext = getline('.')->slice(0, charcol('.') - 1)
+-  for item in vsnip#get_complete_items(bufnr())
+-    var match = starttext->matchstrpos(Pattern(item.abbr))
++  var lastchar = starttext->slice(-1)
++  for item in VsnipItems()
++    # The pattern ends at the cursor, and takes characters of "abbr" only.
++    if item.abbr->stridx(lastchar) < 0
++      continue
++    endif
++    var match = starttext->matchstrpos(item.pattern)
+     if match[0] != ''
+-      var user_data = item.user_data->json_decode()
+-      var documentation = []
+-      for line in vsnip#to_string(user_data.vsnip.snippet)->split("\n")
+-	documentation->add(line)
+-      endfor
++      var documentation = VsnipText(item.body)
++      if documentation == null
++	documentation = vsnip#to_string(item.body)
++      endif
+       items->add({
+ 	label: item.abbr,
+ 	# The snippet's description in the menu ("[v] Flop, async active-low
+@@ -57,7 +193,7 @@ export def CompletionVsnip(items: list<dict<any>>)
+ 	filterText: item.word,
+ 	insertTextFormat: 2,
+ 	textEdit: {
+-	  newText: user_data.vsnip.snippet->join("\n"),
++	  newText: item.body,
+ 	  range: {
+ 	    start: {
+ 	      line: line('.'),
+@@ -75,7 +211,7 @@ export def CompletionVsnip(items: list<dict<any>>)
+ 	kind: 15,
+ 	documentation: {
+ 	  kind: 'markdown',
+-	  value: documentation->join("\n"),
++	  value: documentation->substitute('\n\+$', '', ''),
+ 	},
+       })
+     endif

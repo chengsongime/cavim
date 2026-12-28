@@ -1,0 +1,15 @@
+[format]
+indent_size = 4
+default_indent_level_inside_outmost_block = 0
+outmost_block_units = "module"
+column_limit = 100
+align_commented_code = true
+
+[format.port_declaration]
+align = true
+
+[format.var_declaration]
+align = true
+
+[format.instance]
+align = true

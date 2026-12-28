@@ -1,0 +1,207 @@
+module cnt #(
+  parameter W = 1,
+  parameter D = 1
+) (
+  input  logic       clk_i,
+  output logic       ov_o,
+  output logic       dbg_o,
+  output logic [7:0] cnt_o
+);
+  assign ov_o = clk_i, dbg_o = clk_i, cnt_o = {8{clk_i}};
+endmodule
+
+module netlist (
+  input  logic       clk_i,
+  output logic       ov_o,
+  output logic       dbg_o,
+  output logic [7:0] cnt_o
+);
+  assign ov_o = clk_i, dbg_o = clk_i, cnt_o = {8{clk_i}};
+endmodule
+
+// The old connection is in a region, its comma too.
+module in_region (
+  input  logic clk_i,
+  output logic ov_o
+);
+  logic dbg;
+  wire u_a_dbg_o;
+  wire [7:0] u_a_cnt_o;
+  cnt u_a (
+    .clk_i (clk_i)
+    // synopsys translate_off
+    /* CV stale: .old_o (dbg) */
+    // synopsys translate_on
+    , .ov_o (ov_o),
+    .dbg_o (u_a_dbg_o),
+    .cnt_o (u_a_cnt_o)
+  );
+endmodule
+
+module in_region_open (
+  input  logic clk_i,
+  output logic ov_o
+);
+  logic dbg;
+  wire u_b_dbg_o;
+  wire [7:0] u_b_cnt_o;
+  cnt u_b (
+    .clk_i (clk_i)
+    // synopsys translate_off
+    // synopsys translate_on
+    , .ov_o (ov_o),
+    .dbg_o (u_b_dbg_o),
+    .cnt_o (u_b_cnt_o)
+  );
+endmodule
+
+// It stands in front of a region, at the end and in the middle.
+module before_last (
+  input  logic clk_i,
+  output logic ov_o
+);
+  logic dbg;
+  wire u_c_ov_o;
+  wire [7:0] u_c_cnt_o;
+  cnt u_c (
+    .ov_o  (u_c_ov_o),
+    .cnt_o (u_c_cnt_o),
+    .clk_i (clk_i)
+    /* CV stale: .old_o (ov_o) */
+    // synopsys translate_off
+    , .dbg_o (dbg)
+    // synopsys translate_on
+  );
+endmodule
+
+module before_mid (
+  input  logic clk_i,
+  output logic ov_o
+);
+  logic dbg;
+  wire [7:0] u_d_cnt_o;
+  cnt u_d (
+    .clk_i (clk_i)
+    /* CV stale: .old_o (dbg) */
+    // synopsys translate_off
+    , .dbg_o (dbg)
+    // synopsys translate_on
+    , .ov_o (ov_o),
+    .cnt_o (u_d_cnt_o)
+  );
+endmodule
+
+module params (
+  input  logic clk_i,
+  output logic ov_o
+);
+  logic dbg;
+  wire [7:0] u_i_cnt_o;
+  cnt #(
+    .W (2)
+    // synopsys translate_off
+    /* CV stale: .OLD (1) */
+    // synopsys translate_on
+    , .D (3)
+  ) u_i (
+    .clk_i (clk_i),
+    .ov_o  (ov_o),
+    .dbg_o (dbg),
+    .cnt_o (u_i_cnt_o)
+  );
+  wire [7:0] u_j_cnt_o;
+  cnt #(
+    .W (2)
+    /* CV stale: .OLD (1) */
+    // synopsys translate_off
+    , .D (3)
+    // synopsys translate_on
+  ) u_j (
+    .clk_i (clk_i),
+    .ov_o  (),
+    .dbg_o (),
+    .cnt_o (u_j_cnt_o)
+  );
+endmodule
+
+// The last one goes, its comma is behind the region.
+module behind (
+  input  logic clk_i,
+  output logic ov_o
+);
+  logic dbg;
+  wire u_e_ov_o;
+  wire [7:0] u_e_cnt_o;
+  cnt u_e (
+    .ov_o  (u_e_ov_o),
+    .cnt_o (u_e_cnt_o),
+    .clk_i (clk_i)
+    // synopsys translate_off
+    , .dbg_o (dbg)
+    // synopsys translate_on
+    /* CV stale: .old_o (ov_o) */
+  );
+endmodule
+
+// A region at both ends.
+module both (
+  input  logic clk_i,
+  output logic ov_o
+);
+  logic dbg;
+  wire [7:0] u_f_cnt_o;
+  cnt u_f (
+    .cnt_o (u_f_cnt_o),
+    // synopsys translate_off
+    .dbg_o (dbg),
+    // synopsys translate_on
+    .clk_i (clk_i)
+    // synopsys translate_off
+    , .ov_o (ov_o)
+    // synopsys translate_on
+  );
+endmodule
+
+// The list begins inside an `ifdef.
+module tb (
+  input  logic clk_i,
+  output logic ov_o
+);
+  logic dbg;
+
+  wire [7:0] u_g_cnt_o;
+  // DUT
+  `ifdef NETLIST
+  netlist u_g (
+  `else
+  cnt #(
+    .W (2)
+  ) u_g (
+  `endif
+    .clk_i ( clk_i ),
+    .ov_o  ( ov_o  ),
+    .dbg_o ( dbg   ),
+    .cnt_o ( u_g_cnt_o )
+  );
+endmodule
+
+// The same, and synthesis leaves out the last one.
+module tb_region (
+  input  logic clk_i,
+  output logic ov_o
+);
+  logic dbg;
+  wire [7:0] u_h_cnt_o;
+  `ifdef NETLIST
+  netlist u_h (
+  `else
+  cnt u_h (
+  `endif
+    .clk_i (clk_i), // clock
+    .cnt_o (u_h_cnt_o),
+    .ov_o  (ov_o)
+    // synopsys translate_off
+    , .dbg_o (dbg)
+    // synopsys translate_on
+  );
+endmodule

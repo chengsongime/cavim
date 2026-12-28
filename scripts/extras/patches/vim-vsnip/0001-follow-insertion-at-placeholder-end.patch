@@ -1,0 +1,66 @@
+Session: an insertion next to equal text (a space typed at the end of a
+placeholder followed by " ---") is matched by the diff to the rightmost
+equivalent position, outside the placeholder, and the session ends; the
+next <Tab> then types a tab.  Try the equivalent positions to the left
+(found typing the new-file template in gvim).
+
+diff -ru a/autoload/vsnip/session.vim b/autoload/vsnip/session.vim
+--- a/autoload/vsnip/session.vim
++++ b/autoload/vsnip/session.vim
+@@ -224,14 +224,28 @@
+ 
+   " compute diff.
+   let l:buffer = getbufline(self.bufnr, '^', '$')
++  let l:old = self.buffer
+   let l:diff = s:Diff.compute(self.buffer, l:buffer)
+   let self.buffer = l:buffer
+   if l:diff.rangeLength == 0 && l:diff.text ==# ''
+     return
+   endif
+ 
++  " An insertion next to equal text can be placed in several ways (a space
++  " typed at the end of `${1:x} ---` reads as typed after the separator
++  " space); the diff takes the rightmost, which may lie outside the current
++  " placeholder.  Try the equivalent positions to the left before giving up.
++  let l:followed = self.snippet.follow(self.tabstop, deepcopy(l:diff))
++  while !l:followed
++    let l:diff = s:shift_insertion_left(l:old, l:diff)
++    if empty(l:diff)
++      break
++    endif
++    let l:followed = self.snippet.follow(self.tabstop, deepcopy(l:diff))
++  endwhile
++
+   " if follow succeeded, sync placeholders and write back to the buffer.
+-  if self.snippet.follow(self.tabstop, l:diff)
++  if l:followed
+     try
+       let l:text_edits = self.snippet.sync()
+       if len(l:text_edits) > 0
+@@ -257,3 +271,26 @@
+   \ }
+   let self.changenr = a:changenr
+ endfunction
++
++"
++" shift_insertion_left: the same insertion one character to the left, or {}
++" when that is not equivalent (inserting T at c equals inserting T rotated
++" right by one at c - 1 when the character before c is T's last one).
++"
++function! s:shift_insertion_left(old, diff) abort
++  if a:diff.rangeLength != 0 || a:diff.text ==# '' || a:diff.text =~# "\n"
++  \ || a:diff.range.start != a:diff.range.end
++    return {}
++  endif
++  let l:c = a:diff.range.start.character
++  let l:chars = split(get(a:old, a:diff.range.start.line, ''), '\zs')
++  let l:text = split(a:diff.text, '\zs')
++  if l:c < 1 || l:c > len(l:chars) || l:chars[l:c - 1] !=# l:text[-1]
++    return {}
++  endif
++  let l:diff = deepcopy(a:diff)
++  let l:diff.range.start.character = l:c - 1
++  let l:diff.range.end.character = l:c - 1
++  let l:diff.text = l:text[-1] . join(l:text[: -2], '')
++  return l:diff
++endfunction

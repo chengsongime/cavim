@@ -1,0 +1,6 @@
+[design]
+vcode = "design.f"
+top = "CHIP"
+
+[lint]
+enable = false

@@ -1,0 +1,5 @@
+[design]
+vcode = "files.f"
+top = "chip"
+[compilation]
+background_compilation = false

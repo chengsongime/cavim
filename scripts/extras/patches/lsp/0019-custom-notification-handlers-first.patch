@@ -1,0 +1,21 @@
+A handler given in 'customNotificationHandlers' comes before the client's own.
+The client shows window/showMessage with :echomsg while a file is being
+written, and the "written" message covers it at once; Cavim shows it as one
+line when Vim is back (tests/test_autoarg_keep.vim).
+
+--- a/autoload/lsp/handlers.vim
++++ b/autoload/lsp/handlers.vim
+@@ -198,10 +198,10 @@
+ 
+ # process notification messages from the LSP server
+ export def ProcessNotif(lspserver: dict<any>, reply: dict<any>): void
+-  if lsp_notif_handlers->has_key(reply.method)
+-    lsp_notif_handlers[reply.method](lspserver, reply)
+-  elseif lspserver.customNotificationHandlers->has_key(reply.method)
++  if lspserver.customNotificationHandlers->has_key(reply.method)
+     lspserver.customNotificationHandlers[reply.method](lspserver, reply)
++  elseif lsp_notif_handlers->has_key(reply.method)
++    lsp_notif_handlers[reply.method](lspserver, reply)
+   elseif !lsp_ignored_notif_handlers->has_key(reply.method)
+     ProcessUnsupportedNotif(lspserver, reply)
+   endif

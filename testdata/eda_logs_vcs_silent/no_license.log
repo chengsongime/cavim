@@ -1,0 +1,23 @@
+Command: vcs -full64 -sverilog +lint=all -timescale=1ns/1ps -F /work/proj/p4/d.f \
+-top lint_top -Mdir=/work/proj/p4/n2 -o /work/proj/p4/n2s \
+-l /work/proj/p4/nolic.log
+                         Chronologic VCS (TM)
+         Version T-2022.06_Full64 -- Fri Dec 25 16:50:06 2026
+
+                    (The notice of the vendor is left out.)
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+CPU time: .127 seconds to compile

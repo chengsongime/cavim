@@ -1,0 +1,105 @@
+#!/usr/bin/env bash
+# Run the headless Vim test suite.  Each test is a separate Vim process, and
+# several run at once; every run has its own result and scratch directories.
+# A failing test is not retried: one that fails only under load is a bug.
+#
+#   run-tests.sh [name-filter]
+#
+# Environment:
+#   CV_TEST_JOBS            tests at once (default: half the CPUs, at most 12;
+#                           1 = one after the other)
+#   CV_VIM                  vim executable to test with (default: vim)
+#   CAVIM_LSP         lazyverilog-lsp executable (default: from PATH)
+#   CAVIM_PACKPATH    extra packpath holding pack/*/opt/lsp
+#   CAVIM_EXTRAS      dir from scripts/fetch-extras.sh (default:
+#                           build/extras if present); its pack/ joins the
+#                           packpath and its bin/ the PATH
+#   CAVIM_TEST_SCRATCH scratch dir for fixture copies
+#   CAVIM_SERVER_DIR  server tools from scripts/el7/build-server.sh
+#                           (default: build/server-el7 if present); its bin/
+#                           goes first on the PATH, as in the bundle
+set -uo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+# A scratch directory below a caller's directory with thousands of RTL files
+# would be part of that "project", which the server then asks about.
+cd "$ROOT" || exit 1
+# A directory of this user's own: several may test on one machine.
+BASE="${TMPDIR:-/tmp}/cavim-tests-$(id -u)"
+mkdir -p "${TMPDIR:-/tmp}"
+[ -d "$BASE" ] || mkdir -m 700 "$BASE" 2>/dev/null
+if [ -L "$BASE" ] || [ ! -O "$BASE" ] || ! chmod 700 "$BASE"; then
+  echo "run-tests: $BASE is not a directory of this user" >&2
+  exit 1
+fi
+OUT_DIR="$(mktemp -d "$BASE/run.XXXXXX")" || exit 1
+# Old runs are scratch only: prune the ones older than 3 days so /tmp does not
+# fill up with thousands of run directories (cavim-tests: the name before).
+find "$BASE" "${TMPDIR:-/tmp}/cavim-tests" -mindepth 1 -maxdepth 1 -type d -user "$(id -u)" \
+  \( -name 'run.*' -o -name 'one.*' \) ! -path "$OUT_DIR" -mtime +3 \
+  -exec /bin/rm -rf -- {} + 2>/dev/null || true
+export CAVIM_TEST_SCRATCH="${CAVIM_TEST_SCRATCH:-$OUT_DIR/scratch}"
+# Before the tests start: Vim's mkdir(…, 'p') fails when another test creates the
+# same directory at that moment.
+mkdir -p "$CAVIM_TEST_SCRATCH"
+VIM_BIN="${CV_VIM:-vim}"
+jobs="${CV_TEST_JOBS:-$(( $(nproc) / 2 ))}"
+[ -n "${CV_TEST_JOBS:-}" ] || [ "$jobs" -le 12 ] || jobs=12
+[ "$jobs" -ge 1 ] || jobs=1
+EXTRAS="${CAVIM_EXTRAS:-$ROOT/build/extras}"
+if [ -d "$EXTRAS/pack" ]; then
+  export CAVIM_PACKPATH="${CAVIM_PACKPATH:+$CAVIM_PACKPATH,}$EXTRAS"
+  export PATH="$EXTRAS/bin:$PATH"
+fi
+
+SERVER_DIR="${CAVIM_SERVER_DIR:-$ROOT/build/server-el7}"
+if [ -x "$SERVER_DIR/bin/lazyverilog-lsp" ]; then
+  export PATH="$SERVER_DIR/bin:$PATH"
+  echo "server: $(sed -n 's/^source: //p' "$SERVER_DIR/build-info.txt" 2>/dev/null)"
+fi
+
+run_one() {
+  local t="$1" name result rc start=$SECONDS
+  name="$(basename "$t" .vim)"
+  result="$OUT_DIR/$name.result"
+  : > "$result"
+  CV_TEST_FILE="$t" CAVIM_TEST_RESULT="$result" timeout 120 \
+    "$VIM_BIN" -Nu "$ROOT/tests/minimal.vim" -c "source $ROOT/tests/run.vim" </dev/null >/dev/null 2>&1
+  rc=$?
+  echo "$rc $((SECONDS - start)) $name" > "$OUT_DIR/$name.rc"
+  # One write per test, so lines of concurrent tests do not mix.
+  if [ "$rc" -eq 0 ]; then
+    printf '%s\n' "PASS  $name  ($(head -1 "$result"))"
+  else
+    printf '%s\n' "FAIL  $name  (rc=$rc)
+$(sed -n '1,12p' "$result" | sed 's/^/      /')"
+  fi
+}
+export -f run_one
+export ROOT OUT_DIR VIM_BIN
+
+filter="${1:-}"
+tests=()
+for t in "$ROOT"/tests/test_*.vim; do
+  [[ "$(basename "$t" .vim)" == *"$filter"* ]] && tests+=("$t")
+done
+start=$SECONDS
+if [ "${#tests[@]}" -gt 0 ]; then
+  printf '%s\0' "${tests[@]}" | xargs -0 -n 1 -P "$jobs" bash -c 'run_one "$1"' _
+fi
+
+# A test without an .rc file never finished: that is a failure too.
+pass=0
+fail=0
+for t in ${tests[@]+"${tests[@]}"}; do
+  name="$(basename "$t" .vim)"
+  rc=none
+  [ -f "$OUT_DIR/$name.rc" ] && read -r rc _ < "$OUT_DIR/$name.rc"
+  if [ "$rc" = 0 ]; then pass=$((pass + 1)); else fail=$((fail + 1)); failed="${failed:-} $name"; fi
+done
+echo "-----"
+echo "slowest: $(cat "$OUT_DIR"/*.rc 2>/dev/null | sort -k2,2nr | head -5 | awk '{printf "%s%s %ss", s, $3, $2; s=", "}')"
+echo "time: $((SECONDS - start)) s, $jobs at once; results: $OUT_DIR"
+[ -z "${failed:-}" ] || echo "failed:$failed"
+echo "tests passed: $pass, failed: $fail"
+[ "$fail" -eq 0 ]

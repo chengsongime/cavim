@@ -1,0 +1,10 @@
+.cache/
+testdata/**/.cache/
+tests/.last-result
+tests/_explore*.vim
+*.swp
+*.swo
+.viminfo
+build/
+dist/
+__pycache__/

@@ -1,0 +1,53 @@
+" System gvimrc of the Cavim bundle ($VIM/gvimrc).
+" Runs after ~/.vimrc and before ~/.gvimrc.  Applies g:cavim_gui from
+" $VIM/vimrc; a font set in ~/.vimrc ('guifont') is kept.
+" ~/.vimrc replaced the old name (g:lazyverilog_gui, same dict by default).
+if type(get(g:, 'lazyverilog_gui', 0)) == v:t_dict && get(g:, 'cavim_gui', {}) isnot g:lazyverilog_gui && get(g:, 'cavim_gui_default', {}) is get(g:, 'cavim_gui', {})
+  let g:cavim_gui = g:lazyverilog_gui
+endif
+if !exists('g:cavim_gui') || type(g:cavim_gui) != v:t_dict
+  finish
+endif
+let s:g = g:cavim_gui
+let s:cpo_save = &cpo
+set cpo&vim
+
+" The first font family fontconfig has; the last one when it cannot tell.
+function! CavimPickFont(families) abort
+  if empty(a:families)
+    return ''
+  endif
+  let l:have = executable('fc-list') ? system('fc-list : family') : ''
+  for l:f in a:families
+    if l:have =~? '\%(^\|[\n,]\)' . escape(l:f, '.\') . '\%($\|[\n,]\)'
+      return l:f
+    endif
+  endfor
+  return a:families[-1]
+endfunction
+
+if empty(&guifont) && !empty(get(s:g, 'fonts', []))
+  let &guifont = CavimPickFont(s:g.fonts) . ' ' . get(s:g, 'size', 11)
+endif
+if empty(&guifontwide) && !empty(get(s:g, 'fontwide', ''))
+  let &guifontwide = s:g.fontwide
+endif
+" "-T+c": remove T, add c (one flag at a time).
+let s:sign = '+'
+for s:c in split(get(s:g, 'guioptions', ''), '\zs')
+  if s:c =~# '[-+]'
+    let s:sign = s:c
+  elseif s:sign ==# '-'
+    execute 'set guioptions-=' . s:c
+  elseif stridx(&guioptions, s:c) < 0
+    execute 'set guioptions+=' . s:c
+  endif
+endfor
+if get(s:g, 'lines', 0) > 0
+  let &lines = s:g.lines
+endif
+if get(s:g, 'columns', 0) > 0
+  let &columns = s:g.columns
+endif
+let &cpo = s:cpo_save
+unlet s:g s:cpo_save

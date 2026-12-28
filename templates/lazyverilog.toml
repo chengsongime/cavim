@@ -1,0 +1,132 @@
+# lazyverilog.toml -- project settings for Cavim (written by :cvprojectnew).
+# Every [format], [autoinst] and [autoff] option with its default: docs/MANUAL.md of Cavim.
+
+[design]
+@VCODE@
+# define = ["SYNTHESIS"]
+# top = "chip_top"   # the design top (VCS and Verdi take the one of [eda]): :cvimpact and :cvupdate skip modules it does not instantiate
+# run_dir = "sim/work"   # where the simulator runs, when the filelist has paths relative to that (cd sim/work; vcs -f ...)
+
+# Other ways to build the same project (:cvprojectswitch syn selects one, :cvproject
+# shows it).  Each of vcode, define, top set here replaces the one in [design].
+# [profile.syn]
+# vcode = "rtl/syn.f"
+# define = ["SYNTHESIS"]
+# top = "chip_top"
+
+# How :vcs, :spyglass and :verdi run on this project.
+# [eda]
+# top = "tb_top"             # -top of VCS and Verdi (not set: they find it); SpyGlass takes the one of [design] first
+# vcs_args = ["-full64", "-sverilog", "+lint=all,noNS", "-timescale=1ns/1ps"]   # replaces these defaults
+# spyglass_goal = "lint/lint_rtl"
+# [eda.wave_scope]           # :cvwave: where the RTL top is in the waveform
+# chip_top = "/tb_top/U_DUT"
+
+[compilation]
+background_compilation = false   # true: semantic diagnostics while you edit; :cvlint and :cvlintall have them either way
+
+# ---- formatting ---------------------------------------------------------------
+[format]
+indent_size = 4
+default_indent_level_inside_outmost_block = 0   # module body starts in column 0
+outmost_block_units = "module"                  # class / interface / package bodies stay indented
+column_limit = 100                              # calls, parameter lists and long expressions wrap
+wrap_long_expressions = true                    # a = b && c ... past column 100: break before &&
+keep_breaks_past_limit = true                   # lists and conditions written over lines stay so when too long for one
+multiline_assignment_patterns = true            # '{a: 1,  /  b: 2} written a field a line stays so
+keep_blank_lines_in_parens = true               # blank lines that group ports / connections stay; groups align apart
+# keep_blank_line_count = true                  # two blank lines stay two, not one
+# keep_aligned_tables = true                    # lines that stand in columns written by hand keep them
+enable_format_on_save = false                   # :cvformat formats on demand
+# align_commented_code = true                   # commented-out code takes the columns of the live code around it
+
+[format.statement]
+inline_simple_bodies = true          # always #5 clk = ~clk;  repeat (5) @(posedge clk);  on one line
+case_item_statement_newline = true   # ST_IDLE:  /  if (go) ...  /  else ...  (if under the label)
+assertion_else_inline = true         # assert property (...) else $error("...");  on one line
+# wrap_end_else_clauses = false      # "end else begin" on one line (true: else on a line of its own)
+
+[format.port_declaration]
+align = true
+align_adaptive = false
+section1_min_width = 1
+section2_min_width = 1
+section3_min_width = 1
+section4_min_width = 1
+section5_min_width = 0
+packed_outlier_width = 16   # one very wide [..:0] does not push every port name right
+
+[format.parameter_declaration]
+align = true   # parameter / localparam: type, [dim], name and = in columns
+
+[format.var_declaration]
+align = true
+align_adaptive = false
+section1_min_width = 1
+section2_min_width = 1
+section3_min_width = 1
+section4_min_width = 1   # the semicolons form their own column (-1: each behind its code)
+
+[format.instance]
+align = true
+align_adaptive = false
+instance_port_name_width = 0
+instance_port_between_paren_width = 0
+# space_inside_paren = true   # .clk ( clk ),
+
+[format.module]
+# space_before_port_paren = true   # ) ( between the parameters and the ports of a module, not )(
+
+[format.spacing]
+# pattern_colon_spacing = "after"     # '{Width: 32}    ("both": Width : 32)
+# block_name_colon_spacing = "both"   # begin : gen_x   ("after": begin: gen_x)
+
+# ---- lint: names and #DLY are the house style; other names: enable = false in
+# [lint.naming] or patterns of your own; plain <=: register_delay = false ---------
+[lint]
+enable = true
+# exclude = ["vendor/", "third_party/"]   # third-party IP: no project lint rules (slang diagnostics stay)
+# nowarn = ["implicit-conv"]   # findings nobody wants to see: the code that :cvlint shows at the end, [width-trunc]
+
+[lint.style]
+trailing_whitespace = true
+non_ascii = "comments"                   # comments in English; "all" also checks code and strings
+
+[lint.naming]
+enable = true
+severity = "warning"
+module_pattern = "^[A-Z][A-Z0-9_]*$"   # module names in upper case
+instance_pattern = "^U_[A-Z0-9_]+$"    # instance names U_<NAME>
+check_module_filename = true           # module FIFO lives in fifo.sv
+filename_ignore_case = true            # ... file names stay lower case
+# Port and signal names follow each project's own rules; fill in yours, e.g.:
+# input_port_pattern  = "^[a-z][a-z0-9_]*$"
+# output_port_pattern = "^[a-z][a-z0-9_]*$"
+# register_pattern    = "^[a-z][a-z0-9_]*$"
+
+[lint.statement]
+enable = true
+severity = "warning"
+no_raw_always = false                    # true: warn about always @(...), for projects that ask for always_ff / always_comb
+no_raw_always_exclude = ["tb/", "tb_*.sv", "*_tb.sv"]   # testbench clocks: always #5 clk = ~clk;
+register_delay = true                    # register assignments use <= #DLY
+delay_name = "DLY"
+blocking_nonblocking_assignments = true  # this and latch_inference_detection check a plain always @(...) too
+case_missing_default = true
+latch_inference_detection = true
+
+[lint.instance]
+enable = true
+severity = "warning"
+module_instantiation_style = "named"
+
+# ---- code generation ----------------------------------------------------------
+[autoinst]
+parameters = "all"     # FIFO #(.DATA_WIDTH(8), .ADDR_WIDTH(4)) U_FIFO (...): every parameter, its default
+# The signal a new connection gets, by port direction ({port} {inst} {inst_short} {module}):
+# input  = "{port}"
+# output = "{inst_short}_{port}"
+
+[rtltree]
+show_instance_name = true
+show_file = true

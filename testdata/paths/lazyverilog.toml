@@ -1,0 +1,13 @@
+[design]
+vcode = "design.f"
+
+[compilation]
+background_compilation = true
+
+[lint]
+enable = true
+
+[lint.naming]
+enable = true
+severity = "hint"
+input_port_pattern = "^i_.*$"

@@ -1,0 +1,22 @@
+[design]
+vcode = "sim.f"
+define = ["SIM"]
+top = "chip"
+
+[compilation]
+background_compilation = true
+
+[profile.syn]   # one filelist and macro set per flow
+vcode = "syn.f"
+define = ["SYNTHESIS", "WIDTH=16"]
+top = "chip"
+
+[profile.unit]
+vcode = [
+  "rtl/leaf.sv",
+  "tb/leaf_tb.sv",   # the leaf alone
+]
+top = "leaf_tb"
+
+[profile.broken]
+vcode = "gone.f"

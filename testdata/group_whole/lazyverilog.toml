@@ -1,0 +1,6 @@
+[design]
+vcode = "design.f"
+top = "top"
+
+[compilation]
+background_compilation = false

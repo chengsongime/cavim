@@ -1,0 +1,5 @@
+[design]
+vcode = "sim/filelist.f"
+
+[profile.fast]
+define = ["FAST"]

@@ -1,0 +1,6 @@
+[design]
+vcode = "${CV_EDA_ROOT}/flist/files.f"   # it's the list of "sim" [7:0]
+define = ["SYN",      # never together with "FPGA"
+          "W=8",      # bus [7:0]
+          "NAME=\"a#b\""]   # not "GATE"
+top = 'top'  # don't use "tb"

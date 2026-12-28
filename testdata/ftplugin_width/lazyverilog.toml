@@ -1,0 +1,2 @@
+[format]
+column_limit = 100   # calls and long expressions wrap

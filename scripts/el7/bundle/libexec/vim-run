@@ -1,0 +1,36 @@
+#!/bin/sh
+# Launcher for the bundled Vim 9.  bin/cavim, the only command for users, opens
+# gvim: cavim FILE, cavim -d OLD NEW, cavim -R FILE.
+# The bundle is relocatable: everything is found relative to this file.
+self=$(readlink -f "$0")
+here=$(cd "$(dirname "$self")/.." && pwd)
+VIM="$here/vim/share/vim"
+VIMRUNTIME="$VIM/vim92"
+export VIM VIMRUNTIME
+# lazyverilog-lsp / -fmt / -lint wrappers must be on PATH for the plugin.
+# libexec/inside has vim, gvim, vimdiff, gvimdiff and view for what is started
+# from cavim (:!git commit): the system's Vim cannot use the VIMRUNTIME above.
+PATH="$here/bin:$here/libexec/inside:$PATH"
+export PATH
+case "$(basename "$0")" in
+  gvimdiff) set -- -g -d "$@" ;;
+  gvim)     set -- -g "$@" ;;
+  vimdiff)  set -- -d "$@" ;;
+  view)     set -- -R "$@" ;;
+  vim) ;;
+  *)   # cavim, also through a link with another name
+    asks= last= display=$DISPLAY
+    for a in "$@"; do
+      case "$last" in -display|--display) display=$a ;; esac
+      case "$a" in --) break ;; --version|--help|-h) asks=1 ;; esac
+      last=$a
+    done
+    # Vim itself would go on in the terminal, or wait there for a key.
+    if [ -z "$asks" ] && ! why=$("$here/libexec/display-check" "$display"); then
+      echo "cavim: cannot open a window, $why." >&2
+      echo "  Start it in a terminal of the desktop (VNC, for example), or log in with: ssh -X" >&2
+      exit 1
+    fi
+    set -- -g "$@" ;;
+esac
+exec "$here/vim/bin/vim" "$@"

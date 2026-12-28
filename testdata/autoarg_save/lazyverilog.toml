@@ -1,0 +1,8 @@
+[design]
+vcode = "design.f"
+
+[autoarg]
+autoarg_on_save = true
+
+[lint]
+enable = false

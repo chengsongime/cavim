@@ -1,0 +1,11 @@
+[design]
+vcode = "design.f"
+
+[lint]
+enable = true
+
+[lint.naming]
+enable = true
+severity = "hint"
+input_port_pattern = "^i_.*$"
+output_port_pattern = "^o_.*$"

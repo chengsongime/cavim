@@ -1,0 +1,59 @@
+A document whose buffer Vim no longer holds is closed at the server
+(tests/test_unloaded_buffer.vim).
+
+":bdelete!", and ":q!" or ":edit!" of another file without 'hidden', throw the
+text away and keep the buffer.  didClose was sent with BufWipeOut only, so the
+server went on answering from the dropped text, and a rename then wrote to lines
+the file on disk does not have.  ":edit" of the same file reads the text again
+at once: nothing is closed then.
+
+--- a/autoload/lsp/lsp.vim
++++ b/autoload/lsp/lsp.vim
+@@ -66,6 +66,8 @@
+     # Note that when BufWipeOut is invoked, the current buffer may be different
+     # from the buffer getting wiped out.
+     autocmd BufWipeOut * RemoveFile(expand('<abuf>')->str2nr())
++    # ":bdelete", and ":q" without 'hidden': the text is gone, saved or not.
++    autocmd BufUnload * lserver.BufferUnloaded(expand('<abuf>')->str2nr())
+     # ":saveas" and ":file".
+     autocmd BufFilePost * BufferRenamed(expand('<abuf>')->str2nr())
+     # The first ":write name" of a buffer: Vim says that one buffer was wiped
+--- a/autoload/lsp/lspserver.vim
++++ b/autoload/lsp/lspserver.vim
+@@ -1008,9 +1008,36 @@
+   endif
+ enddef
+ 
++# Buffers whose text Vim has dropped, perhaps to read it again (":edit").
++var unloadedBuffers: dict<bool> = {}
++
++export def BufferUnloaded(bnr: number)
++  if buf.BufLspServersGet(bnr)->empty()
++    return
++  endif
++  unloadedBuffers[bnr] = true
++  timer_start(0, (_) => CloseUnloaded())
++enddef
++
++# Close the documents of the buffers that are still not loaded: from now on the
++# file on disk is what counts, not the text the server was last told.
++def CloseUnloaded()
++  if unloadedBuffers->empty()
++    return
++  endif
++  var bufs = unloadedBuffers->keys()->map((_, k) => str2nr(k))
++  unloadedBuffers = {}
++  for bnr in bufs
++    if !bnr->bufloaded()
++      lsp#lsp#RemoveFile(bnr)
++    endif
++  endfor
++enddef
++
+ # Send the changes collected for all buffers.  Called before every message, so
+ # that the server answers for the text the user sees.
+ def SendChanges(lspserver: dict<any>)
++  CloseUnloaded()
+   if lspserver.syncedBuffers->has_key(bufnr())
+     listener_flush()
+   endif

@@ -1,0 +1,105 @@
+#!/bin/sh
+# Check that the bundle works on this machine and that ~/.vimrc loads cleanly.
+self=$(readlink -f "$0")
+here=$(cd "$(dirname "$self")/.." && pwd)
+VIM="$here/vim/share/vim"; VIMRUNTIME="$VIM/vim92"; PATH="$here/bin:$PATH"
+export VIM VIMRUNTIME PATH
+vim="$here/vim/bin/vim"
+fail=0
+ok()   { printf '  [ok]   %s\n' "$*"; }
+warn() { printf '  [warn] %s\n' "$*"; }
+bad()  { printf '  [FAIL] %s\n' "$*"; fail=1; }
+
+echo "Cavim bundle: $here"
+[ -f "$here/VERSION" ] && sed 's/^/  /' "$here/VERSION"
+echo "system: $(cat /etc/redhat-release 2>/dev/null || uname -sr), $(ldd --version 2>/dev/null | head -1)"
+
+echo "vim:"
+if v=$("$vim" --version 2>&1); then
+  ok "$(echo "$v" | sed -n 1p) / $(echo "$v" | sed -n 2p)"
+  echo "$v" | grep -q 'GTK2 GUI' && ok "GTK2 GUI built in" || bad "no GTK2 GUI"
+else
+  bad "bundled vim does not start: $v"
+fi
+missing=$(ldd "$vim" 2>/dev/null | grep 'not found')
+[ -z "$missing" ] && ok "all shared libraries found" || bad "missing libraries: $missing"
+# Display defaults of the bundled $VIM/vimrc.
+cs=$("$vim" -N -u NONE -i NONE -X -es -c 'silent! colorscheme retrobox' -c "call writefile([get(g:, 'colors_name', '')], '/dev/stdout')" -c 'qall!' </dev/null 2>&1)
+[ "$cs" = retrobox ] && ok "colour scheme retrobox loads" || bad "colour scheme retrobox does not load: $cs"
+if command -v fc-list >/dev/null 2>&1; then
+  if fc-list : family | grep -qiE '(^|,)JetBrains Mono(,|$)'; then
+    ok "font JetBrains Mono installed (gvim uses it)"
+  elif fc-list : family | grep -qiE '(^|,)DejaVu Sans Mono(,|$)'; then
+    warn "font JetBrains Mono not found (run install.sh again); gvim uses DejaVu Sans Mono"
+  else
+    warn "fonts JetBrains Mono and DejaVu Sans Mono not found; gvim uses the GTK default font"
+  fi
+else
+  warn "fc-list not found: cannot check the gvim font"
+fi
+why=$("$here/libexec/display-check" "$DISPLAY") && ok "DISPLAY=$DISPLAY (cavim can open its window)" || warn "cavim cannot open its window here: $why"
+
+echo "server tools:"
+req='{"jsonrpc":"2.0","id":1,"method":"shutdown","params":null}'
+resp=$(printf 'Content-Length: %d\r\n\r\n%s' "${#req}" "$req" | timeout 10 "$here/bin/lazyverilog-lsp" 2>&1)
+case "$resp" in
+  *'"id":1'*) ok "lazyverilog-lsp answers LSP requests" ;;
+  *) bad "lazyverilog-lsp did not answer: $(echo "$resp" | head -3)" ;;
+esac
+# Each command-line tool does its job once on a small sample.
+d=$(mktemp -d)
+printf 'module top(input logic x, output logic y);\nleaf u_leaf(.a(x),.b(y));\nendmodule\nmodule leaf(input logic a, output logic b);\nassign b=a;\nendmodule\n' > "$d/top.sv"
+cp "$d/top.sv" "$d/fmt.sv"
+out=$("$here/bin/lazyverilog-fmt" -i "$d/fmt.sv" 2>&1)
+if grep -q '^ *assign b = a;$' "$d/fmt.sv" && ! cmp -s "$d/top.sv" "$d/fmt.sv"; then
+  ok "lazyverilog-fmt formats a sample"
+else
+  bad "lazyverilog-fmt did not format the sample: $(echo "$out" | head -3)"
+fi
+printf 'module m(input logic a, output logic b);\nassign b = nope;\nendmodule\n' > "$d/lint.sv"
+out=$(cd "$d" && "$here/bin/lazyverilog-lint" lint.sv 2>&1)
+case "$out" in
+  *"lint.sv:2:"*"'nope'"*) ok "lazyverilog-lint reports an undeclared identifier" ;;
+  *) bad "lazyverilog-lint gave: $(echo "$out" | head -3)" ;;
+esac
+out=$(cd "$d" && "$here/bin/lazyverilog-rtltree" top.sv 2>&1)
+case "$out" in
+  *"leaf (u_leaf)"*) ok "lazyverilog-rtltree prints the hierarchy" ;;
+  *) bad "lazyverilog-rtltree gave: $(echo "$out" | head -3)" ;;
+esac
+rm -rf "$d"
+
+echo "extra tools:"
+for t in fzf rg; do
+  if v=$("$here/bin/$t" --version 2>&1 | head -1) && [ -n "$v" ]; then ok "$t $v"; else bad "$t does not run: $v"; fi
+done
+hit=$(printf 'a.sv\nb.v\n' | "$here/bin/fzf" --filter=b.v 2>&1)
+[ "$hit" = "b.v" ] && ok "fzf filters" || bad "fzf --filter gave: $hit"
+hit=$(printf 'module m;\nendmodule\n' | "$here/bin/rg" -n endmodule 2>&1)
+[ "$hit" = "2:endmodule" ] && ok "rg searches" || bad "rg gave: $hit"
+
+echo "your vim startup (~/.vimrc + plugins) with the bundled vim:"
+tmp=$(mktemp)
+# No -N: started like cavim, so $VIM/vimrc runs with 'compatible' still on.
+"$vim" -X -i NONE --not-a-term \
+  -c "call writefile(['lsp_client=' . exists('*LspAddServer'), 'plugin=' . exists('g:loaded_cavim'), 'server=' . cavim#lsp_path(), 'extras=' . join(cavim#extras#status(), ' '), 'extras_enabled=' . cavim#extras#enabled()] + split(execute('messages'), \"\n\"), '$tmp')" \
+  -c 'qall!' </dev/null >/dev/null 2>&1
+if [ -s "$tmp" ]; then
+  grep -q '^lsp_client=1' "$tmp" && ok "yegappan/lsp client loaded" || bad "yegappan/lsp client not loaded"
+  grep -q '^plugin=1' "$tmp" && ok "cavim plugin loaded" || bad "cavim plugin not loaded"
+  ok "$(grep '^server=' "$tmp")"
+  ex=$(grep '^extras=' "$tmp" | cut -d= -f2-)
+  if grep -q '^extras_enabled=0' "$tmp"; then
+    ok "extra plugins: turned off (extras.enable = 0)"
+  else
+    case " $ex " in *':missing'*|*':error'*|'  ') bad "extra plugins: ${ex:-none loaded}" ;; *) ok "extra plugins: $ex" ;; esac
+  fi
+  errs=$(grep -E '^E[0-9]+:|Error detected' "$tmp")
+  [ -z "$errs" ] && ok "no errors during startup" || { warn "errors during startup (check ~/.vimrc):"; echo "$errs" | sed 's/^/           /'; }
+else
+  bad "vim startup check produced no output"
+fi
+rm -f "$tmp"
+
+[ "$fail" -eq 0 ] && echo "doctor: all checks passed" || echo "doctor: some checks FAILED"
+exit $fail

@@ -1,0 +1,126 @@
+Definition and references wait for their reply in a loop, and say when none came
+(tests/test_no_answer.vim).
+
+The synchronous request is ch_evalexpr().  Vim 9.1.2141 loses its reply when it
+arrives while the callback of a notification runs, as right after opening a
+large file, whose diagnostics come then: "gd" stood still for 2.6 s and said
+"symbol definition is not found".  Vim 9.2.1512 does not.  An answer that does
+not come is now told from a symbol that is not found, and g:LspNotFoundReason
+can add what it knows about the place.
+
+--- a/autoload/lsp/lspserver.vim
++++ b/autoload/lsp/lspserver.vim
+@@ -563,6 +563,71 @@ def Rpc(lspserver: dict<any>, method: string, params: any, opts: dict<any> = {})
+   return {}
+ enddef
+ 
++# Send a request and wait for its reply in a loop, so that notifications which
++# arrive meanwhile are handled as usual.  Some versions of Vim (9.1.2141) lose
++# the reply to ch_evalexpr() when it comes while the callback of a notification
++# runs.  Returns the reply, with "result" or "error", or {timeout: true}.
++def RpcWait(lspserver: dict<any>, method: string, params: any): dict<any>
++  SendChanges(lspserver)
++
++  var job = lspserver.job
++  if job->job_status() != 'run'
++    return {}
++  endif
++
++  var reply: dict<any> = {}
++  var done = false
++  var req = {method: method, params: params}
++  var sent = job->ch_sendexpr(req, {callback: (_, msg) => {
++    reply = msg
++    done = true
++  }})
++  var maxwait: float = get(g:, 'LspRequestWait', 10000) / 1000.0
++  var start = reltime()
++  var told = false
++  while !done && job->job_status() == 'run'
++    var waited = start->reltime()->reltimefloat()
++    if waited > maxwait
++      break
++    endif
++    if waited > 0.5 && !told
++      told = true
++      :echo 'LSP: waiting for the server (CTRL-C: give up)'
++    endif
++    :sleep 1m
++  endwhile
++  if told
++    :redraw
++    :echo ''
++  endif
++
++  if lspserver.debug
++    lspserver.fn.traceLog($'Sent request {req->json_encode()}')
++    lspserver.fn.traceLog($'Got response {reply->json_encode()}')
++  endif
++  if !done
++    if job->job_status() == 'run' && sent->type() == v:t_dict && sent->has_key('id')
++      lspserver.fn.sendNotification('$/cancelRequest', {id: sent.id})
++    endif
++    return {timeout: true}
++  endif
++  return reply->has_key('result') || reply->has_key('error') ? reply : {}
++enddef
++
++# Tell why there is no location: no answer from the server, or @msg, with what
++# the function g:LspNotFoundReason knows about the place.
++def WarnNoLocation(reply: dict<any>, msg: string)
++  if reply->has_key('timeout')
++    util.WarnMsg('no answer from the server, try again')
++    return
++  endif
++  var reason: string = ''
++  if exists('g:LspNotFoundReason')
++    reason = call(g:LspNotFoundReason, [])
++  endif
++  util.WarnMsg(reason->empty() ? msg : $'{msg}: {reason}')
++enddef
++
+ # LSP server asynchronous RPC callback
+ def AsyncRpcCb(lspserver: dict<any>, method: string, RpcCb: func, chan: channel, reply: dict<any>)
+   if lspserver.debug
+@@ -1245,8 +1310,12 @@ enddef
+ # Result: Location | Location[] | LocationLink[] | null
+ def GotoSymbolLoc(lspserver: dict<any>, msg: string, peekSymbol: bool,
+ 		  cmdmods: string, count: number)
+-  var reply = lspserver.fn.rpc(msg, lspserver.fn.getTextDocPosition(true), {handleError: false})
+-  if reply->empty() || reply.result->empty()
++  var reply = RpcWait(lspserver, msg, lspserver.fn.getTextDocPosition(true))
++  if reply->has_key('timeout')
++    WarnNoLocation(reply, '')
++    return
++  endif
++  if reply->get('result', {})->empty()
+     var emsg: string
+     if msg == 'textDocument/declaration'
+       emsg = 'symbol declaration is not found'
+@@ -1273,7 +1342,7 @@ def GotoSymbolLoc(lspserver: dict<any>, msg: string, peekSymbol: bool,
+       endif
+     endif
+ 
+-    util.WarnMsg(emsg)
++    WarnNoLocation(reply, emsg)
+     return
+   endif
+ 
+@@ -1478,11 +1547,14 @@ def ShowReferences(lspserver: dict<any>, peek: bool): void
+   var param: dict<any>
+   param = lspserver.fn.getTextDocPosition(true)
+   param.context = {includeDeclaration: true}
+-  var reply = lspserver.fn.rpc('textDocument/references', param)
++  var reply = RpcWait(lspserver, 'textDocument/references', param)
+ 
+   # Result: Location[] | null
+-  if reply->empty() || reply.result->empty()
+-    util.WarnMsg('No references found')
++  if reply->has_key('error')
++    ProcessLspServerError('textDocument/references', reply.error)
++  endif
++  if reply->get('result', [])->empty()
++    WarnNoLocation(reply, 'No references found')
+     return
+   endif
+ 

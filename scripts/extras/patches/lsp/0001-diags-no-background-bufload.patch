@@ -1,0 +1,111 @@
+Do not load an unloaded buffer when its diagnostics arrive or are refreshed:
+both run from channel callbacks, so the buffer's BufRead autocmds
+(defaults.vim's `normal! g`"`) run while the user types; a snippet field in
+Select mode then garbles the next key.  For an unloaded
+buffer (no unsaved changes) the columns are decoded and the line count taken
+from its file; BufWinEnter already refreshes the signs when it is shown.
+
+diff --color -ru a/autoload/lsp/diag.vim b/autoload/lsp/diag.vim
+--- a/autoload/lsp/diag.vim
++++ b/autoload/lsp/diag.vim
+@@ -5,6 +5,7 @@
+ import './options.vim' as opt
+ import './buffer.vim' as buf
+ import './util.vim'
++import './offset.vim'
+ 
+ # [bnr] = {
+ #   serverDiagnostics: {
+@@ -271,7 +272,14 @@
+     return
+   endif
+ 
+-  :silent! bnr->bufload()
++  # Never load a buffer here.  This runs from channel callbacks, and loading
++  # fires the user's BufRead autocmds (e.g. defaults.vim's `normal! g`"`) in
++  # the middle of whatever the user is doing: typed in Select mode, the next
++  # key goes wrong.  BufferLoadedInWin() refreshes the visuals when the
++  # buffer is shown in a window again.
++  if !bnr->bufloaded()
++    return
++  endif
+ 
+   RemoveDiagVisualsForBuffer(bnr, all)
+ 
+@@ -458,10 +466,19 @@
+       ->reduce((acc, k) => acc + kindDiags[k]->len(), 0)
+   var newDiags: list<dict<any>> = diags_arg->slice(0, opt.lspOptions.maxDiagnostics - otherDiagCount)
+ 
++  # Do not load an unloaded buffer (see DiagsRefresh()): it has no unsaved
++  # changes, so use the lines of its file for decoding and line counting.
++  var loaded: bool = bnr->bufloaded()
++  var flines: list<string> = loaded || !fname->filereadable() ? [] : fname->readfile()
++
+   if lspserver.needOffsetEncoding
+     # Decode the position encoding in all the diags
+     newDiags->map((_, dval) => {
+-	lspserver.decodeRange(bnr, dval.range)
++	if loaded
++	  lspserver.decodeRange(bnr, dval.range)
++	else
++	  offset.DecodeRangeInLines(lspserver, flines, dval.range)
++	endif
+ 	return dval
+       })
+   endif
+@@ -470,12 +487,9 @@
+     newDiags = lspserver.processDiagHandler(newDiags)
+   endif
+ 
+-  # The buffer may not be loaded (e.g. a hidden or unloaded buffer). The line
+-  # count of an unloaded buffer is 1, which would clamp the start line of all
+-  # the diagnostics below to the first line. So always load the buffer first.
+-  bnr->bufload()
+-
+-  var lastlnum: number = bnr->getbufinfo()[0].linecount
++  # The line count of an unloaded buffer is 1, which would clamp the start
++  # line of all the diagnostics below to the first line: count the file's.
++  var lastlnum: number = loaded ? bnr->getbufinfo()[0].linecount : max([1, flines->len()])
+   kindDiags[sync_kind] = newDiags
+   serverDiags[serverId] = kindDiags
+ 
+diff --color -ru a/autoload/lsp/offset.vim b/autoload/lsp/offset.vim
+--- a/autoload/lsp/offset.vim
++++ b/autoload/lsp/offset.vim
+@@ -46,7 +46,13 @@
+     endif
+ 
+     :silent! bnr->bufload()
+-    var text = bnr->getbufline(pos.line + 1)->get(0, '')
++    DecodePositionInText(lspserver, bnr->getbufline(pos.line + 1)->get(0, ''), pos)
++  endif
++enddef
++
++# Decode "pos" like DecodePosition(), with "text" as the text of its line.
++def DecodePositionInText(lspserver: dict<any>, text: string, pos: dict<number>)
++  if has('patch-9.0.1629')
+     # If the line is empty then don't decode the character position.
+     if text->empty()
+       return
+@@ -111,6 +117,21 @@
+   endif
+ enddef
+ 
++# Decode "range" like DecodeRange(), with "lines" as the text of the file.
++# Used for a buffer that is not loaded: loading it would run its BufRead
++# autocmds from a channel callback.
++export def DecodeRangeInLines(lspserver: dict<any>, lines: list<string>,
++			      range: dict<dict<number>>)
++  if has('patch-9.0.1629')
++    if lspserver.posEncoding == 32
++      return
++    endif
++
++    DecodePositionInText(lspserver, lines->get(range.start.line, ''), range.start)
++    DecodePositionInText(lspserver, lines->get(range.end.line, ''), range.end)
++  endif
++enddef
++
+ # Encode the range in the LSP position "location" to the encoding negotiated
+ # with the language server.
+ #

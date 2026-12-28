@@ -1,0 +1,8 @@
+[design]
+vcode = "design.f"
+
+[format]
+enable_format_on_save = true
+
+[lint]
+enable = false

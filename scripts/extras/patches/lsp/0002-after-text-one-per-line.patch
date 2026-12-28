@@ -1,0 +1,60 @@
+With diagVirtualTextAlign 'after', show one diagnostic per line: the most
+severe one (the first on ties) followed by "(+N)" for the others on that
+line.  Upstream adds one text per diagnostic, so a line with several
+wraps into several screen lines.  'above' and 'below' are
+unchanged.
+
+diff -ru a/autoload/lsp/diag.vim b/autoload/lsp/diag.vim
+--- a/autoload/lsp/diag.vim
++++ b/autoload/lsp/diag.vim
+@@ -312,11 +312,25 @@
+     diag_wrap = lspOpts.diagVirtualTextWrap
+   endif
+ 
++  # Text after the line: one per line, the most severe diagnostic (the first
++  # of them on ties) with "(+N)" for the others, so that several diagnostics
++  # on a line do not wrap into several screen lines.
++  var afterPick: dict<dict<any>> = {}
++  var afterCount: dict<number> = {}
++  if lspOpts.showDiagWithVirtualText && diag_align == 'after'
++    for d in diags
++      var key = string(d.range.start.line + 1)
++      afterCount[key] = afterCount->get(key, 0) + 1
++      if !afterPick->has_key(key)
++	  || d->get('severity', 1) < afterPick[key]->get('severity', 1)
++	afterPick[key] = d
++      endif
++    endfor
++  endif
++
+   var signs: list<dict<any>> = []
+   var inlineHLprops: list<list<list<number>>> = [[], [], [], [], []]
+   for diag in diags
+-    # TODO: prioritize most important severity if there are multiple
+-    # diagnostics from the same line
+     var d_range = diag.range
+     var d_start = d_range.start
+     var d_end = d_range.end
+@@ -337,9 +351,13 @@
+ 	inlineHLprops[d_severity]->add(propLocation)
+       endif
+ 
++      var lkey = string(lnum)
+       if lspOpts.showDiagWithVirtualText
++	  && (diag_align != 'after' || afterPick[lkey] is diag)
+         var padding: number
+         var symbol: string = diag_symbol
++        var more: string = diag_align == 'after' && afterCount[lkey] > 1
++	  ? $' (+{afterCount[lkey] - 1})' : ''
+ 
+         if diag_align == 'after'
+           padding = 3
+@@ -354,7 +372,7 @@
+ 
+         prop_add(lnum, 0, {bufnr: bnr,
+ 			   type: DiagSevToVirtualTextHLName(d_severity),
+-                           text: $'{symbol} {diag.message}',
++                           text: $'{symbol} {diag.message}{more}',
+                            text_align: diag_align,
+                            text_wrap: diag_wrap,
+                            text_padding_left: padding})

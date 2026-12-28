@@ -1,0 +1,9 @@
+[lint]
+enable = true
+
+[lint.statement]
+enable = true
+severity = "warning"
+no_raw_always = false
+blocking_nonblocking_assignments = false
+latch_inference_detection = false

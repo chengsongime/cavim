@@ -1,0 +1,5 @@
+# SpyGlass waiver for the register update delay #DLY.
+# RTL files carry no `timescale; the time unit comes from vcs -timescale=1ns/1ps
+# (eda.vcs_args), so CheckDelayTimescale-ML ("Delay used without timescale") is expected.
+# Use: eda.spyglass_prj = ['read_file -type awl <this file>'] (docs/MANUAL.md).
+waive -rule {CheckDelayTimescale-ML} -comment {DLY: time unit from vcs -timescale}

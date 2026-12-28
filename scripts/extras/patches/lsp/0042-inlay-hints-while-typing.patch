@@ -1,0 +1,29 @@
+Inlay hints stay while one types (tests/test_inlay_typing.vim).
+
+A reply in Insert mode removed the hints and did not draw the new ones, so the text
+moved sideways, and nothing asked for them again before the next change.
+
+--- a/autoload/lsp/inlayhints.vim
++++ b/autoload/lsp/inlayhints.vim
+@@ -45,14 +45,16 @@
+     return
+   endif
+ 
+-  # No hints for this text: clear the old ones (they would be stale).
+-  InlayHintsClear(bnr)
+-  if inlayHints->empty()
++  if mode() != 'n'
++    # Update inlay hints only in normal mode; the old ones stay until then, the
++    # text would move sideways without them.
++    setbufvar(bnr, 'LspInlayHintsNeedsUpdate', true)
+     return
+   endif
+ 
+-  if mode() != 'n'
+-    # Update inlay hints only in normal mode
++  # No hints for this text: clear the old ones (they would be stale).
++  InlayHintsClear(bnr)
++  if inlayHints->empty()
+     return
+   endif
+ 

@@ -1,0 +1,19 @@
+Count diagnostics notifications per buffer in b:LspDiagsSeq.  The server
+publishes diagnostics after it has parsed an edit, so a client that sent
+an edit can wait for the next one before asking for code actions; the
+User LspDiagsUpdated event does not say which buffer.
+
+diff -ru a/autoload/lsp/diag.vim b/autoload/lsp/diag.vim
+--- a/autoload/lsp/diag.vim
++++ b/autoload/lsp/diag.vim
+@@ -560,6 +560,10 @@
+ 
+   ProcessNewDiags(bnr)
+ 
++  # Count the notifications per buffer, so that a client can wait for the
++  # server's answer to an edit (b:LspDiagsSeq grows by one each time).
++  setbufvar(bnr, 'LspDiagsSeq', getbufvar(bnr, 'LspDiagsSeq', 0) + 1)
++
+   # Notify user scripts that diags has been updated
+   if exists('#User#LspDiagsUpdated')
+     :doautocmd <nomodeline> User LspDiagsUpdated

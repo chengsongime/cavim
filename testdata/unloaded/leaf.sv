@@ -1,0 +1,7 @@
+module leaf (
+    input  logic       clk,
+    input  logic [7:0] din,
+    output logic [7:0] dout
+);
+    always_ff @(posedge clk) dout <= din;
+endmodule

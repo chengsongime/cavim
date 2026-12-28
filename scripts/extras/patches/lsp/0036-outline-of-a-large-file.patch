@@ -1,0 +1,139 @@
+The outline of a file with thousands of symbols is built once and faster
+(tests/test_outline_large.vim).
+
+It was asked for and built twice: opening the window enters the file's window
+again, which asks, and so does the command.  Each position was translated from
+the server's columns to bytes, with a look at its line, which an ASCII text does
+not need; and the symbols were sorted by a function called for each pair.
+
+--- a/autoload/lsp/symbol.vim
++++ b/autoload/lsp/symbol.vim
+@@ -613,8 +613,11 @@
+ enddef
+ 
+ # process DocumentSymbol[]
++# "decode": the text has other characters than ASCII, where a position means
++# something else to the server.
+ def ProcessDocSymbolTable(lspserver: dict<any>,
+ 			  bnr: number,
++			  decode: bool,
+ 			  docSymbolTable: list<dict<any>>,
+ 			  symbolTypeTable: dict<list<dict<any>>>,
+ 			  symbolLineTable: list<dict<any>>)
+@@ -630,17 +633,19 @@
+     name = syminfo.name
+     symbolType = SymbolKindToName(syminfo.kind)
+     range = syminfo.range
+-    lspserver.fn.decodeRange(bnr, range)
+     selectionRange = syminfo.selectionRange
+-    lspserver.fn.decodeRange(bnr, selectionRange)
++    if decode
++      lspserver.fn.decodeRange(bnr, range)
++      lspserver.fn.decodeRange(bnr, selectionRange)
++    endif
+     symbolDetail = syminfo->get('detail', '')
+     if !symbolTypeTable->has_key(symbolType)
+       symbolTypeTable[symbolType] = []
+     endif
+     childSymbols = {}
+     if syminfo->has_key('children')
+-      ProcessDocSymbolTable(lspserver, bnr, syminfo.children, childSymbols,
+-			    symbolLineTable)
++      ProcessDocSymbolTable(lspserver, bnr, decode, syminfo.children,
++			    childSymbols, symbolLineTable)
+     endif
+     symInfo = {
+       name: name,
+@@ -668,6 +673,7 @@
+   var bnr = fname->bufnr()
+   var symbolTypeTable: dict<list<dict<any>>> = {}
+   var symbolLineTable: list<dict<any>> = []
++  var ascii = false
+ 
+   if docSymbol->empty()
+     # No symbols defined for this file. Clear the outline window.
+@@ -681,13 +687,19 @@
+ 			   symbolLineTable)
+   else
+     # DocumentSymbol[]
+-    ProcessDocSymbolTable(lspserver, bnr, docSymbol, symbolTypeTable,
++    :silent! bnr->bufload()
++    var content = bnr->getbufline(1, '$')->join('')
++    ascii = content->strlen() == content->strchars()
++    ProcessDocSymbolTable(lspserver, bnr, !ascii, docSymbol, symbolTypeTable,
+ 			  symbolLineTable)
+   endif
+ 
+-  # sort the symbols by line number
+-  symbolLineTable->sort((a, b) => a.range.start.line - b.range.start.line)
+-  outline.UpdateOutlineWindow(fname, symbolTypeTable, symbolLineTable)
++  # Sort the symbols by line number, by numbers that keep the order of those
++  # that start on the same line.  A function that compares two of them is called
++  # 200000 times for a large file.
++  var keys: list<number> = symbolLineTable->mapnew((i, s) => s.range.start.line * 0x10000000 + i)
++  symbolLineTable = keys->sort('n')->mapnew((_, k) => symbolLineTable[k % 0x10000000])
++  outline.UpdateOutlineWindow(fname, symbolTypeTable, symbolLineTable, ascii)
+ enddef
+ 
+ # Process the list of symbols (LSP interface "SymbolInformation") in
+--- a/autoload/lsp/outline.vim
++++ b/autoload/lsp/outline.vim
+@@ -90,7 +90,8 @@
+ 			pfx: string,
+ 			text: list<string>,
+ 			lnumMap: list<dict<any>>,
+-			children: bool)
++			children: bool,
++			ascii: bool)
+   var prefix: string = pfx .. '  '
+   for [symType, symbols] in symbolTypeTable->items()
+     if !children
+@@ -110,7 +111,8 @@
+       text->add(prefix .. s.name)
+       # remember the line number for the symbol
+       var s_start = s.selectionRange.start
+-      var start_col: number = util.GetLineByteFromPos(bnr, s_start) + 1
++      var start_col: number = (ascii ? s_start.character
++				: util.GetLineByteFromPos(bnr, s_start)) + 1
+       lnumMap->add({
+ 	name: s.name,
+ 	lnum: s_start.line + 1,
+@@ -118,7 +120,7 @@
+       })
+       s.outlineLine = lnumMap->len()
+       if s->has_key('children') && !s.children->empty()
+-	AddSymbolText(bnr, s.children, prefix, text, lnumMap, true)
++	AddSymbolText(bnr, s.children, prefix, text, lnumMap, true, ascii)
+       endif
+     endfor
+   endfor
+@@ -127,7 +129,8 @@
+ # update the symbols displayed in the outline window
+ export def UpdateOutlineWindow(fname: string,
+ 				symbolTypeTable: dict<list<dict<any>>>,
+-				symbolLineTable: list<dict<any>>)
++				symbolLineTable: list<dict<any>>,
++				ascii = false)
+   var wid: number = bufwinid('LSP-Outline')
+   if wid == -1
+     return
+@@ -155,7 +158,7 @@
+   # First two lines in the buffer display comment information
+   var lnumMap: list<dict<any>> = [{}, {}]
+   var text: list<string> = []
+-  AddSymbolText(fname->bufnr(), symbolTypeTable, '', text, lnumMap, false)
++  AddSymbolText(fname->bufnr(), symbolTypeTable, '', text, lnumMap, false, ascii)
+   text->append('$')
+   w:lspSymbols = {
+     filename: fname,
+@@ -440,7 +443,10 @@
+     :doautocmd <nomodeline> User LspOutlineSetup
+   endif
+ 
++  # The caller asks for the symbols: entering the window must not, too.
++  skipRefresh = true
+   prevWinID->win_gotoid()
++  skipRefresh = false
+ enddef
+ 
+ # vim: tabstop=8 shiftwidth=2 softtabstop=2 noexpandtab

@@ -1,0 +1,4 @@
+[design]
+vcode = "design.f"
+[compilation]
+background_compilation = false

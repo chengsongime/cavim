@@ -1,0 +1,14 @@
+Stop only a real job: with no job yet, job_id is '' and job_stop('')
+leaves "E475: Invalid argument" in v:errmsg on every buffer open.
+
+--- a/autoload/sy/repo.vim
++++ b/autoload/sy/repo.vim
+@@ -100,7 +100,7 @@
+           \ }))
+     call setbufvar(a:bufnr, 'sy_job_id_'.a:vcs, job_id)
+   elseif has('patch-8.0.902')
+-    if type(job_id) != type(0)
++    if type(job_id) == v:t_job
+       silent! call job_stop(job_id)
+     endif
+     let opts = {

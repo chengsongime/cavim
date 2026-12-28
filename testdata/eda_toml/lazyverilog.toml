@@ -1,0 +1,23 @@
+# The tools' options of a project in its own toml
+[design]
+vcode = "flist/sim.f"
+top = "CHIP"
+
+[profile.syn]
+top = "CHIP"
+
+[profile.fast]
+define = ["FAST"]
+
+[eda]
+top = "tb_top"   # the testbench, not "CHIP"
+workdir = "sim/out"
+vcs_args = ["-full64", "-sverilog",   # over lines
+            "+incdir+$CV_EDA_VIP/inc"]
+spyglass_goal = 'lint/lint_rtl_fast'
+spyglass_prj = ["set_option mthresh 9_999", 'waive -rule {W240}']
+spyglass_mthresh = 100_000
+verdi_args = ["-sv"]
+
+[eda.wave_scope]
+CHIP = "/tb_top/U_DUT"

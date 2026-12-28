@@ -1,0 +1,8 @@
+[design]
+define = ["SYN"]   # not "GATE"
+vcode = [
+  "../rtl/top.sv",    # don't move
+  "../rtl/leaf.sv",   # it's read second [1]
+  # "../rtl/old.sv",
+  '../lib/cell.sv'    # last
+]

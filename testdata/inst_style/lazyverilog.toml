@@ -1,0 +1,14 @@
+[design]
+vcode = "design.f"
+
+[format]
+indent_size = 2
+
+[format.instance]
+space_inside_paren = true
+
+[autoinst]
+parameters = "all"
+
+[lint.naming]
+instance_pattern = "^i_[a-z0-9_]+$" # as lowRISC writes them

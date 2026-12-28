@@ -1,0 +1,16 @@
+# ripgrep defaults for the bundled :Rg / :RG / :Files (fzf.vim).  Used when
+# $RIPGREP_CONFIG_PATH is unset; set it to your own file to replace this.
+# Follow symlinked IP / library directories (rg detects loops).
+--follow
+# Simulator and tool output that is never source.
+--glob=!csrc/
+--glob=!*.daidir/
+--glob=!verdiLog/
+--glob=!novas*
+--glob=!*.fsdb
+--glob=!*.vpd
+--glob=!*.vcd
+--glob=!.cache/
+# Keep netlist-length lines from flooding the list.
+--max-columns=400
+--max-columns-preview

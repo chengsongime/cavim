@@ -1,0 +1,38 @@
+An answer that comes right behind a long notification arrives
+(tests/test_reply_behind_diagnostics.vim).
+
+When both are in its buffer, ch_evalexpr() takes the first, waits for more to
+come, and gives up after 2 s.  In a file with thousands of lint messages gd, gr
+and rename right after an edit took more than 2 s and found nothing.  The
+request is sent with a callback now, and waited for.
+
+--- a/autoload/lsp/lspserver.vim
++++ b/autoload/lsp/lspserver.vim
+@@ -531,14 +531,22 @@
+     return {}
+   endif
+ 
+-  var ch_opts = {}
+   var timeout: number = opts->get('timeout', -1)
+-  if timeout != -1
+-    ch_opts.timeout = timeout
++  if timeout == -1
++    timeout = 2000	# what ch_evalexpr() waits
+   endif
+ 
+-  # Do the synchronous RPC call
+-  var reply = job->ch_evalexpr(req, ch_opts)
++  # Do the synchronous RPC call.  Not with ch_evalexpr(): when the reply comes
++  # right behind a long notification, Vim has both in its buffer, waits there
++  # for more to arrive, and gives up after the timeout.  The time Vim spends on
++  # what came before the reply does not count.
++  var replies: list<dict<any>> = []
++  job->ch_sendexpr(req, {callback: (_, r) => replies->add(r)})
++  while replies->empty() && timeout > 0 && job->job_status() == 'run'
++    sleep 1m
++    --timeout
++  endwhile
++  var reply: dict<any> = replies->empty() ? {} : replies[0]
+ 
+   if lspserver.debug
+     if reply->has_key('id')

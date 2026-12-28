@@ -1,0 +1,10 @@
+#!/bin/sh
+# EL7 machines may not have Git. Use the same paths/hunks as test_lint_git.
+case "$*" in
+  'rev-parse --verify -q HEAD') echo 0123456789012345678901234567890123456789 ;;
+  'diff --relative --no-renames --no-ext-diff --name-only '*'-z -- .') printf 'm_top.sv\000' ;;
+  'ls-files --others --exclude-standard -z -- .') printf 'new block.sv\000' ;;
+  'diff --no-renames --no-ext-diff --no-textconv --no-color -U0 '*' -- '*'/m_top.sv')
+    printf '%s\n' '@@ -2 +2 @@' '@@ -5 +5,0 @@' '@@ -7,0 +7,2 @@' ;;
+  *) exit 1 ;;
+esac

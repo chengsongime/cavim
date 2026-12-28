@@ -1,0 +1,23 @@
+:MarkPalette with an unknown name, or one that is empty for the current
+colours (soft/softer in a terminal, rainbow/tailwind with 8 colours), kept
+the name; the next ColorScheme event then cleared every MarkWordN group.
+Restore the previous palette and report the error instead.
+
+--- a/plugin/mark.vim
++++ b/plugin/mark.vim
+@@ -184,10 +184,15 @@
+ 		let g:mwPalettes['default'] = g:mwDefaultHighlightingPalette
+ 		unlet! g:mwDefaultHighlightingPalette   " Avoid E706.
+ 	endif
++	let l:previous = get(g:, 'mwDefaultHighlightingPalette', 'original')
+ 	let g:mwDefaultHighlightingPalette = a:paletteName
+ 
+ 	let l:palette = s:GetPalette()
+ 	if empty(l:palette)
++		" Keep the working palette: storing an unusable name would leave all
++		" MarkWordN groups empty on the next ColorScheme event.
++		let g:mwDefaultHighlightingPalette = l:previous
++		call ingo#msg#ErrorMsg('Mark: palette not available here: ' . a:paletteName)
+ 		return
+ 	endif
+ 

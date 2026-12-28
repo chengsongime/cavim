@@ -1,0 +1,30 @@
+Command: vcs -full64 -sverilog +lint=all -f design.f -Mdir=vcs/csrc -o vcs/simv -l \
+vcs/vcs.log
+                         Chronologic VCS (TM)
+         Version T-2022.06_Full64 -- Fri Dec 18 23:51:13 2026
+
+                    (The notice of the vendor is left out.)
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+Parsing design file 'm_w.sv'
+Parsing design file 'm_syn.sv'
+
+Error-[SE] Syntax error
+  Following verilog source has syntax error :
+  "m_syn.sv", 6: token is 'endmodule'
+
+1 error
+CPU time: .163 seconds to compile

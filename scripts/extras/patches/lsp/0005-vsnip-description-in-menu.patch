@@ -1,0 +1,17 @@
+vim-vsnip completions: the snippet description ("[v] Flop, async
+active-low reset") as the item detail, shown in the menu next to the
+prefix.
+
+diff -ru a/autoload/lsp/snippet.vim b/autoload/lsp/snippet.vim
+--- a/autoload/lsp/snippet.vim
++++ b/autoload/lsp/snippet.vim
+@@ -51,6 +51,9 @@
+       endfor
+       items->add({
+ 	label: item.abbr,
++	# The snippet's description in the menu ("[v] Flop, async active-low
++	# reset"), apart from the server's own snippets.
++	detail: item.menu,
+ 	filterText: item.word,
+ 	insertTextFormat: 2,
+ 	textEdit: {

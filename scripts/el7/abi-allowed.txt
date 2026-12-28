@@ -1,0 +1,3 @@
+# Libraries that the bundled Vim may need although rhel70-symbols.txt has none
+# of their symbols: "NAME reason".  Symbols from them count as missing all the
+# same, so better add the library to rhel70-rpms.txt.  None now.

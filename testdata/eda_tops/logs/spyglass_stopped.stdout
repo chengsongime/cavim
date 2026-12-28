@@ -1,0 +1,4 @@
+Reading the design ...
+Results Summary:
+   Goal Run           :      lint/lint_rtl
+SpyGlass Exit Code 6 (Rule-checking terminated due to FATAL errors - design syntax error)

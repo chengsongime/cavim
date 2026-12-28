@@ -1,0 +1,41 @@
+Command: vcs -full64 -sverilog +lint=all -timescale=1ns/1ps -F /work/proj/p3/files.f \
+-Mdir=/work/proj/p3/.cache/lazyverilog/eda/vcs/csrc -o /work/proj/p3/.cache/lazyverilog/eda/vcs/simv \
+-l /work/proj/p3/.cache/lazyverilog/eda/vcs/runs/20261222-191646-22815-1/vcs.log \
+/work/proj/p3/model.c
+                         Chronologic VCS (TM)
+         Version T-2022.06_Full64 -- Tue Dec 22 19:16:47 2026
+
+                    (The notice of the vendor is left out.)
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+Parsing design file '/work/proj/p3/top.sv'
+Top Level Modules:
+       top
+TimeScale is 1 ns / 1 ps
+Starting vcs inline pass...
+
+1 module and 0 UDP read.
+recompiling module top
+gcc -c /work/proj/p3/model.c
+/work/proj/p3/model.c: In function ‘c_model’:
+/work/proj/p3/model.c:1:33: error: expected expression before \
+‘;’ token
+ int c_model(int a) { return a + ; }
+                                 ^
+make[1]: *** [model.o] Error 1
+make: *** [product_clean_order] Error 2
+Make exited with status 2
+CPU time: .260 seconds to compile + .210 seconds to elab + .086 seconds to link

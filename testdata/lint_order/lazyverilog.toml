@@ -1,0 +1,15 @@
+[design]
+vcode = "design.f"
+
+[lint]
+enable = true
+
+[lint.style]
+trailing_whitespace = true
+
+[lint.statement]
+enable = true
+no_raw_always = true
+
+[compilation]
+background_compilation = false

@@ -1,0 +1,258 @@
+A restarted server gets every document again, and a selection keeps to its text
+(tests/test_server_restart.vim, tests/test_selection.vim).
+
+A server that ended kept its book of synced buffers, so after a restart it was
+sent changes for documents it had never been told of.  The buffers to give back
+were those of the current buffer's 'filetype' only; a header or a filelist of
+the same server stayed without one.  ":LspServer start" and the next file
+opened start a server that ended, with all of its buffers.  Each is opened once:
+autocmd_delete() with a "cmd" drops the autocommands of the pattern and adds
+that one, so a buffer detached before was opened again, and buffers waiting for
+the server were forgotten.
+
+Selecting the range of a textDocument/selectionRange answer took byte columns
+for character columns, and looked for the present selection the other way
+round: wrong on a line with Chinese text.  Byte columns everywhere now, and a
+range that ends at the start of a line ends with the line before.
+
+--- a/autoload/lsp/lspserver.vim
++++ b/autoload/lsp/lspserver.vim
+@@ -130,6 +130,10 @@
+   lspserver.workDoneProgressTokens = {}
+   lspserver.pendingPullBufnrs = {}
+   lspserver.diagnosticPullTimer = -1
++  # What the server before this one knew.
++  lspserver.syncedBuffers = {}
++  lspserver.changedBuffers = {}
++  lspserver.diagnosticResultIds = {}
+ 
+   var job = cmd->job_start(opts)
+   if job->job_status() == 'fail'
+--- a/autoload/lsp/lsp.vim
++++ b/autoload/lsp/lsp.vim
+@@ -348,8 +348,10 @@
+     lspserver.stoppedByUser = false
+   endfor
+ 
+-  # Add all the buffers with the current file type to the server
+-  AddBuffersToLsp(ftype)
++  # Add all the buffers the servers are for
++  for lspserver in lspservers
++    AddServerBuffers(lspserver)
++  endfor
+ enddef
+ 
+ # Server stop requested by the user for the file type in the current buffer
+@@ -360,12 +362,11 @@
+     return
+   endif
+ 
+-  # Remove all the buffers with the same file type as the current buffer
+-  var ftype: string = &filetype
+-  for binfo in getbufinfo()
+-    if binfo.bufnr->getbufvar('&filetype') == ftype
+-      RemoveFile(binfo.bufnr)
+-    endif
++  # Remove all the buffers of these servers, whatever their file type
++  for lspserver in lspservers
++    for attached in buf.BufGetServerBufnrs(lspserver)
++      RemoveFile(attached)
++    endfor
+   endfor
+ 
+   # Stop all the servers for this file type
+@@ -628,6 +629,8 @@
+ def BufferInit(lspserverId: number, bnr: number): void
+   var lspserver = buf.BufLspServerGetById(bnr, lspserverId)
+   if lspserver->empty() || !lspserver.running
++	|| lspserver.syncedBuffers->has_key(bnr)
++    # Detached before the server was ready, or attached twice until then.
+     return
+   endif
+ 
+@@ -734,6 +737,17 @@
+     RemoveFile(bnr)
+   endif
+ 
++  # A server that died: the one started below gets all its buffers.
++  var orphans: list<number> = []
++  for lspserver in lspservers
++    if !lspserver.running && !lspserver.stoppedByUser
++      orphans->extend(buf.BufGetServerBufnrs(lspserver))
++    endif
++  endfor
++  for orphan in orphans
++    RemoveFile(orphan)
++  endfor
++
+   # Start all the lsp servers registered for this buffer file type (if needed)
+   var attachedServerIds: list<number> = buf.BufLspServersGet(bnr)
+     ->copy()
+@@ -782,6 +796,13 @@
+                    cmd: $'BufferInit({serverId}, {bnr})'}])
+     endif
+   endfor
++
++  for orphan in orphans
++    if orphan != bnr && orphan->bufloaded()
++	&& lspservers->util.Indexof((_, srv) => !srv.running) < 0
++      AddFile(orphan)
++    endif
++  endfor
+ enddef
+ 
+ # Notify LSP server to remove a file
+@@ -812,15 +833,9 @@
+     if lspserver->empty()
+       continue
+     endif
+-    var serverId = lspserver.id
+-    try
+-      autocmd_delete([{group: 'LSPBufferAutocmds',
+-                     event: 'User',
+-                     pattern: $'LspServerReady_{serverId}',
+-                     cmd: $'BufferInit({serverId}, {bnr})'}])
+-    catch /E367:/
+-      # The tests can call RemoveFile() without creating this augroup.
+-    endtry
++    # BufferInit() may still be to come (LspServerReady): it does nothing for a
++    # detached buffer.  autocmd_delete() with a "cmd" drops the autocommands of
++    # the other buffers and adds this one.
+     if lspserver.running
+       lspserver.fn.textdocDidClose(bnr)
+     endif
+@@ -933,11 +948,21 @@
+   endfor
+ enddef
+ 
++# Add all the buffers the language server is for: one server can serve several
++# file types.
++def AddServerBuffers(lspserver: dict<any>)
++  for [ftype, lspservers] in ftypeServerMap->items()
++    if lspservers->util.Indexof((_, srv) => srv.id == lspserver.id) >= 0
++      AddBuffersToLsp(ftype)
++    endif
++  endfor
++enddef
++
+ # Start a restarted LSP server again after it has exited
+-def StartStoppedServer(lspserver: dict<any>, bnr: number, ftype: string)
++def StartStoppedServer(lspserver: dict<any>, bnr: number)
+   lspserver.stoppedByUser = false
+   lspserver.fn.startServer(bnr->bufexists() ? bnr : bufnr())
+-  AddBuffersToLsp(ftype)
++  AddServerBuffers(lspserver)
+ enddef
+ 
+ # Restart the LSP server for the current buffer
+@@ -951,11 +976,11 @@
+     return
+   endif
+ 
+-  # Remove all the buffers with the same file type as the current buffer
+-  for binfo in getbufinfo()
+-    if binfo.bufnr->getbufvar('&filetype') == ftype
+-      RemoveFile(binfo.bufnr)
+-    endif
++  # Remove all the buffers of these servers, whatever their file type
++  for lspserver in lspservers
++    for attached in buf.BufGetServerBufnrs(lspserver)
++      RemoveFile(attached)
++    endfor
+   endfor
+ 
+   var bnr = bufnr()
+@@ -965,14 +990,16 @@
+       # Start the server again when it has exited.  Until then keep
+       # AddFile() from starting it.
+       lspserver.stoppedByUser = true
+-      lspserver.fn.stopServer(function(StartStoppedServer, [lspserver, bnr, ftype]))
++      lspserver.fn.stopServer(function(StartStoppedServer, [lspserver, bnr]))
+     else
+       lspserver.stoppedByUser = false
+       lspserver.fn.startServer(bnr)
+     endif
+   endfor
+ 
+-  AddBuffersToLsp(ftype)
++  for lspserver in lspservers
++    AddServerBuffers(lspserver)
++  endfor
+ enddef
+ 
+ # Add the LSP server for files with 'filetype' as "ftype".
+--- a/autoload/lsp/selection.vim
++++ b/autoload/lsp/selection.vim
+@@ -4,16 +4,30 @@
+ 
+ import './util.vim'
+ 
++# The first and the last character of a range: [line, byte column] each.  A
++# range that ends before the first character of a line ends with the line
++# before.
++def RangeEnds(bnr: number, range: dict<dict<number>>): list<list<number>>
++  var lnum: number = range.end.line + 1
++  var endbyte: number = util.GetLineByteFromPos(bnr, range.end)
++  if range.end.character == 0 && range.end.line > range.start.line
++    lnum -= 1
++    endbyte = bnr->getbufline(lnum)->get(0, '')->len()
++  endif
++  var text: string = bnr->getbufline(lnum)->get(0, '')
++  # the first byte of the character that ends there
++  var last: number = endbyte > 0 ? text->charidx(endbyte - 1) : -1
++  return [[range.start.line + 1, util.GetLineByteFromPos(bnr, range.start) + 1],
++    [lnum, last < 0 ? 1 : text->byteidx(last) + 1]]
++enddef
++
+ # Visually (character-wise) select the text in a range
+ def SelectText(bnr: number, range: dict<dict<number>>)
+-  var rstart = range.start
+-  var rend = range.end
+-  var start_col: number = util.GetLineByteFromPos(bnr, rstart) + 1
+-  var end_col: number = util.GetLineByteFromPos(bnr, rend)
++  var [first, last] = RangeEnds(bnr, range)
+ 
+   :normal! v"_y
+-  setcharpos("'<", [0, rstart.line + 1, start_col, 0])
+-  setcharpos("'>", [0, rend.line + 1, end_col, 0])
++  setpos("'<", [0, first[0], first[1], 0])
++  setpos("'>", [0, last[0], last[1], 0])
+   :normal! gv
+ enddef
+ 
+@@ -49,13 +63,8 @@
+ 
+ # Returns true if the current visual selection matches a range in the
+ # selection reply from LSP.
+-def SelectionFromLSP(range: dict<any>, startpos: list<number>, endpos: list<number>): bool
+-  var rstart = range.start
+-  var rend = range.end
+-  return startpos[1] == rstart.line + 1
+-			&& endpos[1] == rend.line + 1
+-			&& startpos[2] == rstart.character + 1
+-			&& endpos[2] == rend.character
++def SelectionFromLSP(bnr: number, range: dict<any>, startpos: list<number>, endpos: list<number>): bool
++  return [startpos[1 : 2], endpos[1 : 2]] == RangeEnds(bnr, range)
+ enddef
+ 
+ # Expand or Shrink the current selection or start a new one.
+@@ -70,8 +79,8 @@
+     # reply for this buffer is available. Modify the current selection.
+ 
+     var selRange: dict<any> = lspserver.selection.selRange
+-    var startpos: list<number> = getcharpos('v')
+-    var endpos: list<number> = getcharpos('.')
++    var startpos: list<number> = getpos('v')
++    var endpos: list<number> = getpos('.')
+     var idx: number = lspserver.selection.index
+ 
+     # Locate the range in the LSP reply for the current selection
+@@ -79,7 +88,7 @@
+ 
+     # If the current selection is present in the LSP reply, then modify the
+     # selection
+-    if SelectionFromLSP(selRange.range, startpos, endpos)
++    if SelectionFromLSP(bnr, selRange.range, startpos, endpos)
+       if expand
+ 	# expand the selection
+         if selRange->has_key('parent')

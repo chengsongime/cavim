@@ -1,0 +1,136 @@
+A command that changes thousands of lines does not call the change listener for
+each of them (tests/test_many_changes.vim).
+
+Undo, redo and ":g/x/normal" tell an unbuffered listener about one line at a
+time.  After 2000 calls between two messages to the server the listener is taken
+off, and the next message has the whole text, as it would have anyway.  Sending
+that message puts it back.  And leaving insert mode, which ":g/;$/normal! A "
+does for every line, does not copy and filter the list of servers.
+
+--- a/autoload/lsp/lspserver.vim
++++ b/autoload/lsp/lspserver.vim
+@@ -754,6 +754,7 @@
+     first: 0,
+     oldEnd: 0,
+     newEnd: 0,
++    calls: 0,
+   }
+ enddef
+ 
+@@ -972,6 +973,40 @@
+   SendChange(lspserver, bnr)
+ enddef
+ 
++# After this many changes at once Vim need not tell about each of the others:
++# undoing a formatted file changes 50000 lines, and the calls took longer than
++# all the rest.  The server gets the whole text then.
++const MANY_CHANGES = 2000
++
++# Unbuffered: Vim compares every change with all the ones it still holds back,
++# so undoing 6000 changed lines takes it 0.8 s.
++export def AddListener(Listener: func, bnr: number): number
++  var id: number
++  try
++    id = call('listener_add', [Listener, bnr, true])
++  catch /^Vim\%((\S\+)\)\=:E118:/
++    id = listener_add(Listener, bnr)
++  endtry
++  return id
++enddef
++
++# Turn the listener of "server" for buffer "bnr" (AddBufListener()) off or on.
++def Listen(server: list<dict<any>>, bnr: number, on: bool)
++  var ids: list<number> = bnr->getbufvar('LspListenerIds', [])
++  var i = 0
++  for Listener in bnr->getbufvar('LspListenerRefs', [])
++    if (ids[i] == 0) == on && get(Listener, 'args')[0][0] is server[0]
++      if on
++	ids[i] = AddListener(Listener, bnr)
++      else
++	listener_remove(ids[i])
++	ids[i] = 0
++      endif
++    endif
++    ++i
++  endfor
++enddef
++
+ # Listener for the changes in buffer "bnr".  They are collected and go to the
+ # server before the next request or notification, at the latest in a moment: a
+ # macro or ":g" makes thousands of changes, and the server would answer each
+@@ -985,6 +1020,13 @@
+   var lspserver = server[0]
+   if lspserver.syncedBuffers->has_key(bnr)
+     var synced: dict<number> = lspserver.syncedBuffers[bnr]
++    ++synced.calls
++    if synced.calls == MANY_CHANGES && !lspserver.isDiagnosticsProvider
++      CollectChanges(synced, changes)
++      synced.lines = -1		# never adds up: send it all
++      Listen(server, bnr, false)
++      return
++    endif
+     if synced.first != 0 && changes->len() == 1
+       # One of many lines (:g, setline() with a list): covered already.
+       var change = changes[0]
+@@ -1050,6 +1092,10 @@
+     return
+   endif
+ 
++  if bnr->getbufvar('LspListenerIds', [])->index(0) >= 0
++    Listen([lspserver], bnr, true)
++  endif
++
+   # The server has this very text (it also drops a change whose version it has
+   # seen already).
+   var tick: number = bnr->getbufvar('changedtick')
+--- a/autoload/lsp/lsp.vim
++++ b/autoload/lsp/lsp.vim
+@@ -486,14 +486,12 @@
+ 
+ # Called after leaving insert mode. Used to process diag messages (if any)
+ def LspLeftInsertMode(bnr: number)
+-  var lspservers: list<dict<any>> = buf.BufLspServersGet(bnr)->copy()
+-
+-  lspservers = lspservers->filter(
+-    (key, lspsrv) => !lspsrv->empty() && lspsrv.running
+-      && lspsrv.ready && lspsrv.isDiagnosticsProvider
+-  )
+-  for lspserver in lspservers
+-    lspserver.fn.queuePullDiagnostics(bnr)
++  # (Once per line of ":g/x/normal A...", too.)
++  for lspserver in buf.BufLspServersGet(bnr)
++    if !lspserver->empty() && lspserver.running && lspserver.ready
++	&& lspserver.isDiagnosticsProvider
++      lspserver.fn.queuePullDiagnostics(bnr)
++    endif
+   endfor
+ 
+   var updatePending: bool = bnr->getbufvar('LspDiagsUpdatePending', false)
+@@ -566,14 +564,7 @@
+   # server and pull diagnostics are debounced from edits.
+   var server: list<dict<any>> = [lspserver]
+   var Listener = function(lserver.BufferChanged, [server, bnr])
+-  # Unbuffered: Vim compares every change with all the ones it still holds
+-  # back, so undoing 6000 changed lines takes it 0.8 s.
+-  var listenerId: number
+-  try
+-    listenerId = call('listener_add', [Listener, bnr, true])
+-  catch /^Vim\%((\S\+)\)\=:E118:/
+-    listenerId = listener_add(Listener, bnr)
+-  endtry
++  var listenerId: number = lserver.AddListener(Listener, bnr)
+   var listenerIds = bnr->getbufvar('LspListenerIds', [])
+   setbufvar(bnr, 'LspListenerIds', listenerIds + [listenerId])
+   # Vim's garbage collector does not look at unbuffered listeners: without
+@@ -583,7 +574,10 @@
+ 
+ def RemoveBufListener(bnr: number): void
+   for listenerId in bnr->getbufvar('LspListenerIds', [])
+-    listener_remove(listenerId)
++    # (0: off for now, see Listen())
++    if listenerId > 0
++      listener_remove(listenerId)
++    endif
+   endfor
+   setbufvar(bnr, 'LspListenerIds', [])
+   setbufvar(bnr, 'LspListenerRefs', [])

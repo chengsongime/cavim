@@ -1,0 +1,6 @@
+[compilation]
+background_compilation = true
+
+[design]
+vcode = "f.f"
+[lint

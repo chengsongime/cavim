@@ -1,0 +1,35 @@
+Command: vcs -full64 -sverilog +lint=all -top port_top port_top.sv leaf.sv -Mdir=csrc_port \
+-o simv_port -l vcs_port.log
+                         Chronologic VCS (TM)
+         Version T-2022.06_Full64 -- Sat Dec 19 19:29:05 2026
+
+                    (The notice of the vendor is left out.)
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+Parsing design file 'port_top.sv'
+Parsing design file 'leaf.sv'
+Top Level Modules:
+       port_top
+No TimeScale specified
+
+Error-[UPIMI-E] Undefined port in module instantiation
+port_top.sv, 2
+  Port "o_nope" is not defined in module 'leaf' defined in "leaf.sv", 1
+  Module instance: leaf u_leaf( .i_clk (i_clk),  .i_data (i_d),  .i_hold 
+  (1'b0),  .o_data (o_q),  .o_nope (o_q));
+
+1 error
+CPU time: .160 seconds to compile

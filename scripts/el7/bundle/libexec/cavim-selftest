@@ -1,0 +1,10 @@
+#!/bin/sh
+# Run the plugin's headless test suite with the bundled Vim and server.
+#   cavim-selftest [name-filter]
+self=$(readlink -f "$0")
+here=$(cd "$(dirname "$self")/.." && pwd)
+VIM="$here/vim/share/vim"; VIMRUNTIME="$VIM/vim92"; PATH="$here/bin:$PATH"
+export VIM VIMRUNTIME PATH
+plug="$VIM/vimfiles/pack/cavim/start/cavim"
+CV_VIM="$here/vim/bin/vim" CAVIM_LSP="$here/bin/lazyverilog-lsp" \
+  exec bash "$plug/scripts/run-tests.sh" "$@"

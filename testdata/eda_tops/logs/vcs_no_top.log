@@ -1,0 +1,16 @@
+Command: vcs -full64 -sverilog +lint=all,noNS -F sim.f -Mdir=csrc -o simv -l vcs.log
+Parsing design file 'rtl/chip.sv'
+Parsing design file 'tb/tb_unit.sv'
+Parsing design file 'tb/tb_chip.sv'
+Top Level Modules:
+       chip
+       tb_unit
+       tb_chip
+No TimeScale specified
+
+Error-[TCF-CVTL] Constant value too large
+rtl/chip.sv, 5
+  Constant value '4294967295' is too large.
+
+1 error
+CPU time: .201 seconds to compile

@@ -1,0 +1,27 @@
+[design]
+vcode = "design.f"
+
+[format]
+indent_size = 4
+enable_format_on_save = true
+blank_lines_between_items = 1
+
+[format.port_declaration]
+align = true
+align_adaptive = true
+
+[format.var_declaration]
+align = true
+
+[format.statement]
+align = true
+
+[format.instance]
+align = true
+
+[rtltree]
+show_instance_name = true
+show_file = true
+
+[lint]
+enable = true

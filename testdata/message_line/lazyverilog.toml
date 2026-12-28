@@ -1,0 +1,8 @@
+[design]
+vcode = "design.f"
+
+[autoinst]
+parameters = "all"
+
+[lint]
+enable = false
