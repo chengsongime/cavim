@@ -51,4 +51,34 @@ call TEqual(s:rc, 1, 'an error in the arguments of an assertion')
 call TMatch(s:out, '1 passed, 1 failed\_.*stopped at an error: .*E121.*test_one\.vim', 'and where it is')
 let [s:rc, s:out] = s:one(['function! s:f()', '  call s:none()', '  return 1', 'endfunction', "call TTrue(s:f(), 'a')"])
 call TEqual(s:rc, 1, 'an error in a function')
+
+" In a Chinese locale that is not UTF-8 Vim starts with another 'encoding'; the
+" tests run in the bundle's, utf-8.
+call writefile(['execute "source" fnameescape(g:cv_root . "/tests/lib.vim")',
+      \ "call TEqual(&encoding, 'utf-8', 'encoding')", "call TTrue(exists('*lsp#options#OptionsGet'), 'the LSP client loads')",
+      \ "call TDone('test_one')"], s:tmp . '/test_enc.vim')
+for s:enc in ['cp936', 'euc-cn', 'latin1']
+  call writefile(['no result'], s:tmp . '/enc.result')
+  call system(printf('CV_TEST_FILE=%s/test_enc.vim CAVIM_TEST_RESULT=%s/enc.result %s --cmd %s -Nu %s -c %s </dev/null >/dev/null 2>&1',
+        \ s:tmp, s:tmp, shellescape(v:progpath), shellescape('set encoding=' . s:enc),
+        \ shellescape(g:cv_root . '/tests/minimal.vim'), shellescape('source ' . g:cv_root . '/tests/run.vim')))
+  call TEqual([v:shell_error, readfile(s:tmp . '/enc.result')], [0, ['test_one: 2 passed, 0 failed']], 'started with encoding=' . s:enc)
+endfor
+
+" A Vim that cannot start: says so once, and runs no test.
+function! s:with(script) abort
+  call writefile(['#!/bin/sh'] + a:script, s:tmp . '/vim')
+  call setfperm(s:tmp . '/vim', 'rwx------')
+  let l:out = system(printf('env -u CAVIM_TEST_SCRATCH -u CAVIM_TEST_RESULT TMPDIR=%s/new CV_VIM=%s/vim bash %s test_run_tests 2>&1',
+        \ s:tmp, s:tmp, shellescape(g:cv_root . '/scripts/run-tests.sh')))
+  return [v:shell_error, l:out]
+endfunction
+let [s:rc, s:out] = s:with(['echo "vim: error while loading shared libraries: libx.so.5" >&2', 'exit 127'])
+call TEqual(s:rc, 1, 'Vim does not start: fails')
+call TMatch(s:out, 'Vim does not start, so no test was run:\_s*vim: error while loading shared libraries: libx.so.5', 'and says why')
+call TTrue(s:out !~# 'FAIL', 'no list of failed tests')
+" One that stops before the test can write its result: Vim's own error is shown.
+let [s:rc, s:out] = s:with(['[ "$1" = --version ] && exit 0', 'echo "line  142:"', 'echo "E696: Missing comma in List"', 'exit 1'])
+call TEqual(s:rc, 1, 'Vim stops early: fails')
+call TMatch(s:out, 'FAIL  test_run_tests  (rc=1)\_s*line  142:\_s*E696: Missing comma', 'and shows the error')
 call TDone('test_run_tests')

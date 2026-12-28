@@ -53,6 +53,12 @@ cd "$HOME" && tar xzf "../$2.tar.gz" && cd "$2" && ./install.sh || { echo "accep
 export PATH="$HOME/bin:$PATH"
 $x cavim-doctor || { echo "accept: cavim-doctor failed"; exit 1; }
 $x cavim-selftest; rc=$?
+# As a user in a Chinese non-UTF-8 locale, and in none, without a display.  Its
+# lines say so: "tests passed: N" alone is the whole suite, which counts.sh reads.
+for l in zh_CN.GB18030 C; do
+  locale -a | grep -ix "$l" > /dev/null || { echo "accept: no locale $l here"; rc=1; }
+  env -u DISPLAY LANG=$l LC_ALL=$l cavim-selftest lsp 2>&1 | sed "s/^/$l: /" || { echo "accept: cavim-selftest failed with LANG=$l"; rc=1; }
+done
 
 (cd "$HOME/probe" && sh -c 'kill -SEGV $$') > /dev/null 2>&1
 for _ in 1 2 3 4 5 6 7 8 9 10; do seen="$(cores "$HOME/probe")"; [ -z "$seen" ] || break; sleep 1; done

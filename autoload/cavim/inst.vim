@@ -160,8 +160,9 @@ function! s:shorten(lnum) abort
   let l:end = search('\C^\s*endmodule\>', 'nW')
   " Once for all ports: a big module has thousands of lines, a big instance hundreds of ports.
   let l:short = {}
-  " (The filter takes a tenth of the time.)
-  for l:m in matchstrlist(filter(getline(max([l:top, 1]), l:end > 0 ? l:end : '$'), 'v:val =~# "\\.\\h\\w*\\s*\\%([,)]\\|//\\|$\\)"'),
+  " (Few lines have one; the short pattern finds them in a quarter of the time.)
+  let l:lines = getline(max([l:top, 1]), l:end > 0 ? l:end : '$')
+  for l:m in matchstrlist(map(matchstrlist(l:lines, '\%#=1\.\h\w*\s*\%([,)/]\|$\)'), 'l:lines[v:val.idx]'),
         \ '\C\%(^\s*\|[(,]\s*\)\.\zs\h\w*\ze\s*\%([,)]\|//\|$\)')
     let l:short[l:m.text] = 1
   endfor
@@ -233,8 +234,12 @@ function! s:ends_header(lnum) abort
     return 0
   endif
   " Only up to what follows the header: a module has thousands of lines.
-  let [l:text, l:ended] = ['', 0]
-  for l:n in range(l:top, a:lnum)
+  let l:first = match(getline(l:top, a:lnum), ';')
+  if l:first < 0
+    return 0
+  endif
+  let [l:text, l:ended] = [join(map(getline(l:top, l:top + l:first - 1), 'substitute(v:val, "//.*", "", "")')), 0]
+  for l:n in range(l:top + l:first, a:lnum)
     let l:line = substitute(getline(l:n), '//.*', '', '')
     if l:ended && l:line =~# '\S'
       return 0

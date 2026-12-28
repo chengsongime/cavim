@@ -211,12 +211,27 @@ call cavim#extras#load()
 " Register the server and start the client now.  If yegappan/lsp is missing,
 " leave a single message; the plugin's own commands stay defined but will
 " report "no Cavim LSP client attached".
-if exists('*LspAddServer')
+let s:client = exists('*LspAddServer')
+if s:client && &encoding !=# 'utf-8'
+  " Its scripts are UTF-8: with a Chinese 'encoding' they stop with E696, some
+  " of them only when they are first used.
+  try
+    call LspOptionsGet()
+  catch
+    let s:client = 0
+  endtry
+endif
+if s:client
   call cavim#setup()
 else
   echohl WarningMsg
-  echomsg '[Cavim] yegappan/lsp not found; install it under '
-        \ . '~/.vim/pack/plugins/opt/lsp (see docs/MANUAL.md)'
+  if &encoding !=# 'utf-8' && !empty(globpath(&packpath, 'pack/*/*/lsp/autoload/lsp/options.vim', 0, 1))
+    echomsg "[Cavim] the LSP client does not load with 'encoding' " . &encoding
+          \ . ': delete "set encoding=..." from ~/.vimrc'
+  else
+    echomsg '[Cavim] yegappan/lsp not found; install it under '
+          \ . '~/.vim/pack/plugins/opt/lsp (see docs/MANUAL.md)'
+  endif
   echohl None
 endif
 

@@ -58,14 +58,24 @@ if [ -x "$SERVER_DIR/bin/lazyverilog-lsp" ]; then
   echo "server: $(sed -n 's/^source: //p' "$SERVER_DIR/build-info.txt" 2>/dev/null)"
 fi
 
+# When Vim itself cannot start, every test fails and none of them says why.
+if ! why="$("$VIM_BIN" --version 2>&1 >/dev/null </dev/null)"; then
+  echo "run-tests: Vim does not start, so no test was run:" >&2
+  echo "  ${why:-$VIM_BIN --version failed}" >&2
+  echo "  (installed Cavim: cavim-doctor lists what is missing)" >&2
+  exit 1
+fi
+
 run_one() {
   local t="$1" name result rc start=$SECONDS
   name="$(basename "$t" .vim)"
   result="$OUT_DIR/$name.result"
   : > "$result"
   CV_TEST_FILE="$t" CAVIM_TEST_RESULT="$result" timeout 120 \
-    "$VIM_BIN" -Nu "$ROOT/tests/minimal.vim" -c "source $ROOT/tests/run.vim" </dev/null >/dev/null 2>&1
+    "$VIM_BIN" -Nu "$ROOT/tests/minimal.vim" -c "source $ROOT/tests/run.vim" </dev/null >"$OUT_DIR/$name.out" 2>&1
   rc=$?
+  # Stopped before the test could write anything: Vim's own first errors.
+  [ "$rc" -eq 0 ] || [ -s "$result" ] || grep -a -m 4 -E 'E[0-9]+:|^Error|^line ' "$OUT_DIR/$name.out" > "$result"
   echo "$rc $((SECONDS - start)) $name" > "$OUT_DIR/$name.rc"
   # One write per test, so lines of concurrent tests do not mix.
   if [ "$rc" -eq 0 ]; then

@@ -4,6 +4,9 @@
 "   CAVIM_LSP       path of the lazyverilog-lsp executable
 "   CAVIM_PACKPATH  extra 'packpath' entry that contains pack/*/opt/lsp
 set nocompatible
+" As in the bundle's vimrc.  In a zh_CN.GB18030 or C locale Vim starts with
+" another one, and scripts with UTF-8 text in them do not even load.
+set encoding=utf-8
 filetype plugin indent on
 syntax on
 set hidden

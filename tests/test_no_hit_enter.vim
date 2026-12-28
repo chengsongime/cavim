@@ -16,7 +16,7 @@ let s:utf8 = index(systemlist('locale -a'), 'C.UTF-8') >= 0 || index(systemlist(
       \ ? 'C.UTF-8' : 'en_US.UTF-8'
 function! s:start(cfg, ...) abort
   let s:term = term_start([v:progpath, '-Nu', s:vimrc, '-i', 'NONE', '-n', '--cmd',
-        \ 'let g:cv_test_cfg = ' . string(a:cfg), 'm_top.sv'], {'term_rows': 24, 'term_cols': 80, 'cwd': s:dir,
+        \ 'let g:cv_test_cfg = ' . string(a:cfg)] + (a:0 ? ['-c', 'set encoding=latin1'] : []) + ['m_top.sv'], {'term_rows': 24, 'term_cols': 80, 'cwd': s:dir,
         \ 'env': {'LC_ALL': a:0 ? a:1 : s:utf8, 'LANGUAGE': ''}})
 endfunction
 function! s:screen() abort
