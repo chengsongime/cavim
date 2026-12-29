@@ -37,7 +37,7 @@ endfunction
 function! s:wait(n) abort
   for l:i in range(500)
     if len(s:runs()) >= a:n && g:signify_detecting == 0 && empty(filter(['git', 'svn', 'hg', 'perforce'],
-          \ {_, v -> type(getbufvar('%', 'sy_job_id_' . v, 0)) == v:t_job && job_status(getbufvar('%', 'sy_job_id_' . v)) ==# 'run'}))
+          \ {_, v -> type(getbufvar('%', 'sy_job_id_' . v, 0)) == v:t_job}))
       return 1
     endif
     sleep 10m
@@ -54,21 +54,34 @@ call TEqual(get(b:sy, 'vcs', []), ['git'], 'git found')
 " Nothing changed: the cursor may rest as often as it likes.
 for s:i in range(5)
   doautocmd <nomodeline> CursorHold
+  call TEqual(type(b:sy_job_id_git), v:t_number, 'no job after rest ' . s:i . ' with nothing changed')
 endfor
 call setline(2, 'endmodule // a')
 doautocmd <nomodeline> CursorHold
 call TTrue(s:wait(2), 'changed text: a new diff at rest')
 call TEqual(s:runs(), ['git', 'git'], 'five rests with nothing changed started nothing')
+let s:ticks = [b:sy_tick, b:changedtick, b:sy_job_id_git]
 doautocmd <nomodeline> CursorHoldI
+let s:ticks += [b:sy_job_id_git]
 silent write
 call TTrue(s:wait(3), 'a new diff after :w')
-call TEqual(len(s:runs()), 3, 'and none at the rest before it')
+call TEqual(len(s:runs()), 3, 'and none at the rest before it; text of the diff, text now, job before and after the rest: ' . string(s:ticks))
+
+" Undone, back to the text of the file: that is a change, too.
+let &g:undolevels = &g:undolevels   " what follows is undone alone
+call setline(2, 'endmodule // b')
+doautocmd <nomodeline> CursorHold
+call TTrue(s:wait(4), 'changed again')
+silent undo
+call TFalse(&modified, 'undone')
+doautocmd <nomodeline> CursorHold
+call TTrue(s:wait(5), 'a new diff after the undo')
 
 " Perforce has no directory: the environment says whether it is used.
 let $P4PORT = 'nowhere:1666'
 execute 'edit' fnameescape(s:dir . '/work/rtl/b.v')
-call TTrue(s:wait(6), 'git and p4 for the next file')
-call TEqual(sort(s:runs()[3:]), ['git', 'p4', 'p4'], 'P4PORT set: p4 info and p4 diff too')
+call TTrue(s:wait(8), 'git and p4 for the next file')
+call TEqual(sort(s:runs()[5:]), ['git', 'p4', 'p4'], 'P4PORT set: p4 info and p4 diff too')
 call TEqual([g:signify_detecting, b:sy.detecting], [0, 0], 'both searches are over, also the one that ended last')
 unlet $P4PORT
 
@@ -76,7 +89,7 @@ unlet $P4PORT
 execute 'edit' fnameescape(s:out . '/out.v')
 call TEqual(g:signify_detecting, 0, 'nothing to wait for')
 execute 'edit' fnameescape(s:dir . '/work/rtl/c.v')
-call TTrue(s:wait(7), 'git for c.v')
-call TEqual(s:runs()[6:], ['git'], 'a file outside of a repository started nothing')
+call TTrue(s:wait(9), 'git for c.v')
+call TEqual(s:runs()[8:], ['git'], 'a file outside of a repository started nothing')
 call delete(s:out, 'rf')
 call TDone()

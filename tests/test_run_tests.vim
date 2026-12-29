@@ -17,10 +17,19 @@ function! s:run() abort
 endfunction
 let [s:rc, s:out] = s:run()
 call TEqual(s:rc, 0, 'runs: ' . s:out)
-call TMatch(s:out, 'results: ' . s:base . '/run\.', 'results are below the user''s own directory')
+call TMatch(s:out, 'results: ' . s:base . '/run-\w\{6}', 'results are below the user''s own directory')
 call TEqual(getfperm(s:base), 'rwx------', 'nobody else can read it')
 call TTrue(!isdirectory(s:base . '/run.oldold'), 'an old run is pruned')
 call TTrue(isdirectory(s:base . '/keep.oldold'), 'another name stays')
+
+" In memory while the tests run, on the disk afterwards.
+let $CV_TEST_RAM = '1'
+let [s:rc, s:out] = s:run()
+unlet $CV_TEST_RAM
+call TEqual(s:rc, 0, 'in memory: runs')
+let s:kept = matchstr(s:out, 'results: \zs[^ \n]*')
+call TTrue(s:kept =~# '^' . s:base . '/run-' && isdirectory(s:kept), 'in memory: kept on the disk: ' . string([s:kept, s:base, isdirectory(s:kept)]))
+call TTrue(s:out !~# 'no 4 GB\|was not moved', 'in memory: and it was there')
 
 " A temporary directory that is not there yet is made, as before.
 let s:out = system(printf('env -u CAVIM_TEST_SCRATCH -u CAVIM_TEST_RESULT TMPDIR=%s/new/tmp bash %s no_such_test 2>&1', s:tmp, shellescape(g:cv_root . '/scripts/run-tests.sh')))

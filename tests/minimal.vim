@@ -17,6 +17,8 @@ filetype plugin indent on
 syntax on
 set hidden
 set noswapfile
+" A busy disk takes seconds for that, and tests measure how long a :write waits.
+set nofsync
 set shortmess+=I
 " As in the bundle's vimrc: a pattern without \C (or =~#) ignores case then.
 set ignorecase smartcase

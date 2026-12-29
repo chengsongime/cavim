@@ -1314,6 +1314,10 @@ function! cavim#update#run(arg) abort
   let l:args = [cavim#lsp#buffer_uri(), l:module]
   try
     let l:scan = s:scan(l:args)
+    " Without the text of the module a port under `ifdef would look like one that is gone.
+    if !cavim#inst#wait_read(l:module)
+      throw 'CvUpdate: the project is still being indexed; try again in a moment'
+    endif
     let s:header = call('cavim#inst#header', [l:module] + (empty(l:scan.groups) ? [[]]
           \ : map([l:scan.groups[0].ports, l:scan.groups[0].params], 'map(copy(v:val), "v:val.name")')))
     if has_key(s:header, 'names') && empty(s:header.names) && !empty(l:scan.groups) && !empty(l:scan.groups[0].ports)

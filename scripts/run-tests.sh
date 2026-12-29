@@ -17,6 +17,9 @@
 #                           build/extras if present); its pack/ joins the
 #                           packpath and its bin/ the PATH
 #   CAVIM_TEST_SCRATCH scratch dir for fixture copies
+#   CV_TEST_RAM=1     the tests write to /dev/shm, and what they wrote is moved to
+#                     TMPDIR at the end: for a release, which loads the disk with
+#                     other work while tests measure how long a :write waits
 #   CAVIM_SERVER_DIR  server tools from scripts/el7/build-server.sh
 #                           (default: build/server-el7 if present); its bin/
 #                           goes first on the PATH, as in the bundle
@@ -34,11 +37,18 @@ if [ -L "$BASE" ] || [ ! -O "$BASE" ] || ! chmod 700 "$BASE"; then
   echo "run-tests: $BASE is not a directory of this user" >&2
   exit 1
 fi
-OUT_DIR="$(mktemp -d "$BASE/run.XXXXXX")" || exit 1
+ram="${CV_TEST_RAM:-}"; unset CV_TEST_RAM   # not for the runs that a test starts
+if [ -n "$ram" ]; then
+  free="$(df -Pk /dev/shm 2>/dev/null | awk 'NR == 2 {print int($4 / 1048576)}')"
+  if [ "${free:-0}" -ge 4 ] && ram="$(mktemp -d /dev/shm/cavim-tests.XXXXXX)"; then export TMPDIR="$ram"
+  else ram=''; echo "run-tests: no 4 GB free in /dev/shm, the tests write to ${TMPDIR:-/tmp}"; fi
+fi
+# No dot: with run.SVk3Pq a test that looks for a .sv file in a path found this one.
+OUT_DIR="$(mktemp -d "${ram:-$BASE}/run-XXXXXX")" || exit 1
 # Old runs are scratch only: prune the ones older than 3 days so /tmp does not
 # fill up with thousands of run directories (cavim-tests: the name before).
 find "$BASE" "${TMPDIR:-/tmp}/cavim-tests" -mindepth 1 -maxdepth 1 -type d -user "$(id -u)" \
-  \( -name 'run.*' -o -name 'one.*' \) ! -path "$OUT_DIR" -mtime +3 \
+  \( -name 'run[.-]*' -o -name 'one.*' \) ! -path "$OUT_DIR" -mtime +3 \
   -exec /bin/rm -rf -- {} + 2>/dev/null || true
 export CAVIM_TEST_SCRATCH="${CAVIM_TEST_SCRATCH:-$OUT_DIR/scratch}"
 # Before the tests start: Vim's mkdir(…, 'p') fails when another test creates the
@@ -122,9 +132,15 @@ for t in ${tests[@]+"${tests[@]}"}; do
 "
   fi
 done
+took=$((SECONDS - start))
+if [ -n "$ram" ]; then
+  # With the crash dumps and whatever else the tests left in TMPDIR.
+  kept="$BASE/${OUT_DIR##*/}"
+  if mv "$ram" "$kept"; then OUT_DIR="$kept/${OUT_DIR##*/}"; else echo "run-tests: $ram was not moved to $kept" >&2; fi
+fi
 echo "-----"
 echo "slowest: $(cat "$OUT_DIR"/*.rc 2>/dev/null | sort -k2,2nr | head -5 | awk '{printf "%s%s %ss", s, $3, $2; s=", "}')"
-echo "time: $((SECONDS - start)) s, $jobs at once; results: $OUT_DIR"
+echo "time: $took s, $jobs at once; results: $OUT_DIR"
 [ -z "${failed:-}" ] || printf 'failed:%s\n%s' "$failed" "$why"
 if [ -n "${CAVIM_TEST_NO_EDA:-}" ]; then
   for t in vcs spyglass verdi; do

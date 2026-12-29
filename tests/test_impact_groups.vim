@@ -21,7 +21,9 @@ function! s:server(old) abort
         \ '  if a:command =~# "instanceUpdates" && len(a:args) % 2 && ' . a:old,
         \ '    let l:r = {"ok": 1, "result": {"error": "invalid update snapshot"}}',
         \ '  endif',
-        \ '  call add(g:asked, l:r)',
+        \ '  if a:command =~# "interfaceImpact\\|instanceUpdates"',
+        \ '    call add(g:asked, l:r)',
+        \ '  endif',
         \ '  return l:r',
         \ 'endfunction'], s:lsp . '/lsp.vim')
   execute 'source' fnameescape(s:lsp . '/lsp.vim')

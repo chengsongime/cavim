@@ -47,9 +47,12 @@ let s:pid = job_info(cavim#lsp#server().job).process
 let g:cavim_last_notify = ''
 sleep 400m
 call TSignal('STOP', s:pid)
+" On a slow disk, too: half a second for each file.
+autocmd BufWritePost *.sv call system('sleep 0.5')
 let s:start = reltime()
 wall
-let s:took = reltimefloat(reltime(s:start))
+let s:took = reltimefloat(reltime(s:start)) - 2
+autocmd! BufWritePost *.sv
 call TSignal('CONT', s:pid)
 call TTrue(s:took < 6, 'one wait: ' . string(s:took))
 for s:i in range(1, 4)

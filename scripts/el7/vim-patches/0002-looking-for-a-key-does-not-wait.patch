@@ -1,0 +1,21 @@
+Looking whether a key was typed does not wait for one
+
+inchar_loop() takes the time that passed since it was entered from the time to
+wait.  With nothing to wait, as for getchar(1), and a millisecond gone because
+another process had the CPU, that is -1: wait until a key is typed.  A command
+that asks now and then whether to give up hung there until a key, a message of
+the server or the end of a job came, about once in three thousand waits on a
+busy machine.
+
+--- a/src/ui.c
++++ b/src/ui.c
+@@ -326,7 +326,8 @@
+ 	    elapsed_time = ELAPSED_FUNC(start_tv);
+ # endif
+ 	    if (wtime >= 0)
+-		wait_time = wtime - elapsed_time;
++		// Not negative, that would be waiting forever.
++		wait_time = MAX(wtime - elapsed_time, 0);
+ 	    else if (delay_pending)
+ 	    {
+ 		long delay_left = p_acl - acl_elapsed;

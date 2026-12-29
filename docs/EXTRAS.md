@@ -134,6 +134,7 @@ Cavim 的缓冲区映射互为前缀（否则 Vim 要等 `timeoutlen`）。
 | vim-signify | 每个缓冲区为每种已安装 VCS 起一个探测进程（含 cvs、rcs…） | 只探测 git/svn/hg/perforce |
 | vim-signify | 每打开一个文件就把 git、svn、hg、p4 各跑一次（`p4 info` 要连服务器）；光标每停 0.3 秒再跑一次 diff，没改动也跑 | 补丁 `vim-signify/0002`：只跑文件上层有 `.git` / `.svn` / `.hg` 的，p4 要有 `P4PORT` 等环境变量或 `~/.p4enviro`；停下时只在文本改过后才跑 |
 | vim-signify | 两种工具都试过的文件，后结束的那个不减计数，打开约 50 个文件后新文件不再有标记 | 补丁 `vim-signify/0002` |
+| vim-signify | 每打开一个文件，光标第一次停下时多跑一次 diff，没改动也跑（Vim 读完文件后 `b:changedtick` 还会加一） | 补丁 `vim-signify/0002`：文本没改过、只多一次计数的不算改动 |
 | vim-vsnip | 第一次补全约 700 次文件访问（对不存在的文件也 `resolve()`），装在网络盘上时停约半秒 | 补丁 `vim-vsnip/0002`：先看文件在不在 |
 | vim-mark | 默认映射带 `<unique>`，用户已映射 `<Leader>n` 或 `*` 时启动报 E227 | 关掉默认映射，由我们按需设置 |
 | vim-mark | `<Leader>r`、`<Leader>gm` 让 `<Leader>rn/rt/rw` 和 `<Leader>g` 超时等待 | 改为 `<Leader>R`，`<Leader>gm` 不映射 |

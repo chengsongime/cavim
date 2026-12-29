@@ -154,8 +154,12 @@ function! s:many(keys) abort
   let l:n = cavim#ui#select(s:many, 'Which instance?')
   return [l:n, reltimefloat(reltime(l:t))]
 endfunction
-let s:one = s:many("\r")
-let s:moves = s:many(repeat('j', 100) . "\r")
+" The best of three: another process may take the CPU in one of them.
+function! s:best(keys) abort
+  return sort(map(range(3), 's:many(a:keys)'), {a, b -> a[1] < b[1] ? -1 : a[1] > b[1]})[0]
+endfunction
+let s:one = s:best("\r")
+let s:moves = s:best(repeat('j', 100) . "\r")
 call TEqual([s:one[0], s:moves[0]], [0, 100], '7000 rows: moves')
 call TTrue(s:moves[1] < 10 * s:one[1], '100 moves take less than opening it ten times: ' . string([s:one, s:moves]))
 call TEqual(s:many("gate_69\<Down>\r")[0], 690, '7000 rows: filter and move')

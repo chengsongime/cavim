@@ -1191,7 +1191,6 @@ endfunction
 " textDocument/willSaveWaitUntil: the server formats on save (and runs AutoArg
 " on save) only when the project's lazyverilog.toml asks for it.  yegappan/lsp
 " does not send this request, so we send it ourselves from BufWritePre.
-let s:save_end = reltime()
 let s:save_left = 3000
 let s:save_notice = 0
 
@@ -1206,6 +1205,11 @@ function! s:save_told(timer) abort
   let s:save_notice = 0
   let s:save_left = 3000
   call cavim#ui#notify('the server did not answer: saved without format or AutoArg on save', 'WarningMsg')
+endfunction
+
+function! s:save_unchecked(errors, timer) abort
+  let s:save_left = 3000
+  call cavim#ui#notify('Saved as it is: the edit on save could not be checked (' . a:errors . ')', 'WarningMsg')
 endfunction
 
 function! cavim#lsp#will_save() abort
@@ -1223,11 +1227,10 @@ function! cavim#lsp#will_save() abort
   " The file is written whatever the server does: not after half a minute, and
   " also when the user presses CTRL-C, which would end the :write. The files of
   " one :wall share those three seconds of waiting for nothing; one that gets its
-  " answer, however many there are, takes none of them.
-  if reltimefloat(reltime(s:save_end)) > 0.3
-    let s:save_left = 3000
-  elseif s:save_left <= 0
-    let s:save_end = reltime()
+  " answer, however many there are, takes none of them.  The timers above start
+  " the next save afresh, so not between two files of a :wall, however long
+  " a slow disk takes to write one.
+  if s:save_left <= 0
     return s:save_late()
   endif
   let l:left = s:save_left
@@ -1241,7 +1244,6 @@ function! cavim#lsp#will_save() abort
   endtry
   let l:left -= float2nr(reltimefloat(reltime(l:start)) * 1000)
   let s:save_left = has_key(l:reply, 'timeout') ? 0 : 3000
-  let s:save_end = reltime()
   if has_key(l:reply, 'timeout')
     call s:save_late()
   elseif has_key(l:reply, 'error')
@@ -1268,10 +1270,9 @@ function! cavim#lsp#will_save() abort
   catch /^Vim:Interrupt$/
     let l:errors = 'stopped'
   endtry
-  let s:save_end = reltime()
   if type(l:errors) == v:t_string
     let s:save_left = l:errors =~# 'timed out\|^stopped$' ? 0 : 3000
-    call timer_start(0, {-> cavim#ui#notify('Saved as it is: the edit on save could not be checked (' . l:errors . ')', 'WarningMsg')})
+    call timer_start(0, function('s:save_unchecked', [l:errors]))
     return
   elseif !empty(l:errors)
     call timer_start(0, {-> cavim#ui#notify(printf('Saved as it is: the edit on save would add a syntax error (line %d: %s)',

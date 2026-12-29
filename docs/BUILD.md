@@ -32,6 +32,7 @@ export CAVIM_SERVER_DIR=/path/to/cavim-el7-日期-提交号
 | 变量 | 默认 | 说明 |
 |---|---|---|
 | `CV_TEST_JOBS` | CPU 数的一半，最多 12 | 同时跑几个，`1` 为逐个跑 |
+| `CV_TEST_RAM` | 不设 | `1` 时测试在 `/dev/shm` 里写文件，结束后搬到 `TMPDIR`（发布流程用：同时还有别的任务占着磁盘） |
 | `CV_VIM` | `vim` | 用哪个 Vim |
 | `CAVIM_SERVER_DIR` | `build/server-el7` | 服务端目录，用其中的 `bin/` |
 | `CAVIM_EXTRAS` | `build/extras` | `fetch-extras.sh` 的输出目录 |

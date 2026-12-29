@@ -21,7 +21,7 @@ function! s:definition(want) abort
   for l:i in range(100)
     let l:reply = cavim#lsp#rpc('textDocument/definition', {'textDocument': {'uri': cavim#lsp#buffer_uri()},
           \ 'position': {'line': 4, 'character': 5}})
-    let l:got = matchstr(string(l:reply), '\w\+\.sv')
+    let l:got = matchstr(string(l:reply), '\C[^/]\+\.sv\ze''')
     if l:got ==# a:want
       break
     endif

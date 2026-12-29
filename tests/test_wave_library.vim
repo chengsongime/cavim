@@ -55,7 +55,11 @@ call TFalse(exists('g:cavim_last_select'), 'nothing offered')
 
 " ---- answers of the server for now, or cut short: other tops may be missing -------
 execute 'edit' fnameescape(s:dir . '/chip.sv')
-let s:answer = deepcopy(cavim#index#module(cavim#lsp#buffer_uri(), 'counter'))
+for s:i in range(150)
+  let s:answer = deepcopy(cavim#index#module(cavim#lsp#buffer_uri(), 'counter'))
+  if !get(s:answer, 'parsing', 0) && !get(s:answer, 'indexing', 0) | break | endif
+  sleep 100m
+endfor
 let s:answer.complete = 0
 function! cavim#index#module(uri, module) abort
   return deepcopy(s:answer)

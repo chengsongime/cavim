@@ -115,19 +115,19 @@ tokens() {
     my @t; my $n = length;
     # With \G and /gc: cutting the text off at the front copies the rest of it for
     # each token, a quarter of an hour for a generated file of some megabytes.
+    # Each expression is tried only at its first letter: perl looks for the "*/" or
+    # the quote in it through the whole rest of the text before it compares.
     pos = 0;
-    while (pos() < $n) {
-      if    (/\G\s+/gc)                             { }
-      elsif (/\G(\/\/[^\n]*)/gc)                    { my $c = $1; $c =~ s/\s+$//; push @t, "C $c"; }
-      elsif (/\G(\/\*.*?\*\/)/gcs)                  { my $c = $1; $c =~ s/\s+/ /g; push @t, "B $c"; }
-      elsif (/\G(`define\b(?:[^\n\\]|\\.)*)/gcs)    { my $c = $1; $c =~ s/\\\n/ /g; $c =~ s/\s+/ /g; $c =~ s/ $//; push @t, "D $c"; }
-      elsif (/\G("(?:[^"\\\n]|\\.)*")/gc)           { push @t, "S $1"; }
-      elsif (/\G(\\\S+)/gc)                         { push @t, "E $1"; }
+    while (/\G\s*/gc, pos() < $n) {
+      my $h = substr $_, pos(), 1;
+      if    ($h eq "/" && /\G\/\/[^\n]*/gc)                    { my $c = substr $_, $-[0], $+[0] - $-[0]; $c =~ s/\s+$//; push @t, "C $c"; }
+      elsif ($h eq "/" && /\G\/\*.*?\*\//gcs)                  { my $c = substr $_, $-[0], $+[0] - $-[0]; $c =~ s/\s+/ /g; push @t, "B $c"; }
+      elsif ($h eq "`" && /\G`define\b(?:[^\n\\]|\\.)*/gcs)    { my $c = substr $_, $-[0], $+[0] - $-[0]; $c =~ s/\\\n/ /g; $c =~ s/\s+/ /g; $c =~ s/ $//; push @t, "D $c"; }
+      elsif ($h eq "\"" && /\G"(?:[^"\\\n]|\\.)*"/gc)           { push @t, "S " . substr $_, $-[0], $+[0] - $-[0]; }
+      elsif ($h eq "\\" && /\G\\\S+/gc)                         { push @t, "E " . substr $_, $-[0], $+[0] - $-[0]; }
       # A based literal may have a blank before its digits: 6\x27h 0 is 6\x27h0.
-      elsif (/\G(\x27[sS]?[bodhBODH])\s*([0-9A-Fa-fxXzZ_?]+)/gc) { push @t, "$1$2"; }
-      elsif (/\G([`\$]?[A-Za-z0-9_\$]+)/gc)         { push @t, $1; }
-      elsif (/\G($op)/gc)                           { push @t, $1; }
-      elsif (/\G(.)/gcs)                            { push @t, $1; }
+      elsif ($h eq "\x27" && /\G\x27[sS]?[bodhBODH]\s*[0-9A-Fa-fxXzZ_?]+/gc) { my $c = substr $_, $-[0], $+[0] - $-[0]; $c =~ s/\s+//; push @t, $c; }
+      elsif (/\G(?:[`\$]?[A-Za-z0-9_\$]+|$op|.)/gcs) { push @t, substr $_, $-[0], $+[0] - $-[0]; }
     }
     print "$_\n" for @t;' "$1"
 }

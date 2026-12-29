@@ -101,14 +101,18 @@ counted down: after about fifty files no new one got signs.
        silent! call remove(s:vcs_dict, vcs)
 --- a/autoload/sy.vim
 +++ b/autoload/sy.vim
-@@ -77,6 +77,14 @@
+@@ -77,6 +77,18 @@
    endif
  endfunction
  
 +" #rest {{{1
 +" The cursor rests: a new diff only when the text changed since the last one.
 +function! sy#rest() abort
-+  if empty(get(get(b:, 'sy', {}), 'vcs', [])) || get(b:, 'sy_tick', -1) != b:changedtick
++  let tick = get(b:, 'sy_tick', -1)
++  " Vim counts once more when a file was read or written: with the text as it is in
++  " the file, one more is no change.  (An undo back to that text counts twice.)
++  if empty(get(get(b:, 'sy', {}), 'vcs', []))
++        \ || tick != b:changedtick && (&modified || tick + 1 != b:changedtick)
 +    call sy#start()
 +  endif
 +endfunction
@@ -116,7 +120,7 @@ counted down: after about fifty files no new one got signs.
  " #stop {{{1
  function! sy#stop(...) abort
    let bufnr = bufnr('')
-@@ -137,8 +145,8 @@
+@@ -137,8 +149,8 @@
      execute printf('autocmd WinEnter     <buffer=%d> call sy#start()', a:bufnr)
      execute printf('autocmd BufWritePost <buffer=%d> call sy#start()', a:bufnr)
  

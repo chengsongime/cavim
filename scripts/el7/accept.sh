@@ -60,7 +60,7 @@ for d in .vim/plugin .vim/pack/own/start/own/plugin; do
 done
 csh="$(command -v tcsh)" || { echo "accept: no tcsh here"; exit 1; }
 # More at once than at a desk (half of the processors): the VM does nothing else.
-SHELL="$csh" CV_TEST_JOBS=12 $x cavim-selftest --eda; rc=$?
+SHELL="$csh" CV_TEST_JOBS=12 CV_TEST_RAM=1 $x cavim-selftest --eda; rc=$?
 # As a user in a Chinese non-UTF-8 locale, and in none, without a display.  Its
 # lines say so: "tests passed: N" alone is the whole suite, which counts.sh reads.
 for l in zh_CN.GB18030 C; do

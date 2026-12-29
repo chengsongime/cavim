@@ -542,6 +542,21 @@ function! cavim#inst#absent(module) abort
   return l:res.ok && type(l:res.result) == v:t_dict ? get(l:res.result, 'reason', '') : ''
 endfunction
 
+" Waits until the server has read the project, a few seconds at most.  Before that it does
+" not know where module stands, or knows only one of another project.  Returns whether it has.
+function! cavim#inst#wait_read(module) abort
+  let l:start = reltime()
+  let l:n = 0
+  while cavim#inst#absent(a:module) =~# 'still being indexed'
+    if reltimefloat(reltime(l:start)) > 5
+      return 0
+    endif
+    call cavim#lsp#pause(l:n, 100)
+    let l:n += 1
+  endwhile
+  return 1
+endfunction
+
 " :cvinst <module> [instance]
 function! cavim#inst#command(args) abort
   let l:a = split(a:args)
@@ -947,6 +962,8 @@ function! s:port_run(text, n, first) abort
   endwhile
 endfunction
 
+let s:opens = '\C^\%(\%(macro\)\=module\|interface\)$'
+
 " The headers of module in text (see s:marked()), one for each branch that has it (`ifdef A
 " module m .. `else module m ..): [its place, [[token, place], ...], its line from 0, what
 " s:body() returns]; and whether the last one has no end.  A token "\x01a b" stands for
@@ -958,7 +975,7 @@ function! s:headers(text, module) abort
   let l:lines = a:text.lines
   let l:defines = match(l:lines, '`define\>') >= 0
   " Outside of a header only these lines count.  (Not `module` with another name behind it.)
-  let l:some = s:lines_with(l:lines, ['\%#=1\C\<\%(macro\)\=module\>' . (match(l:lines, '\C\<extern\>') >= 0 ? ''
+  let l:some = s:lines_with(l:lines, ['\%#=1\C\<\%(\%(macro\)\=module\|interface\)\>' . (match(l:lines, '\C\<extern\>') >= 0 ? ''
         \ : '\%(\s\+\%(automatic\|static\|' . escape(a:module, '$\') . '\)\@!\h\)\@!')])
   let l:token = match(l:lines, '\%#=1' . s:call) < 0 ? s:token : s:value_token
   let [l:n, l:k, l:slow] = [-1, 0, 0]
@@ -1022,11 +1039,11 @@ function! s:headers(text, module) abort
         if l:last ==# 'module' && l:t ==# a:module
           let [l:in, l:depth, l:import] = [1, 0, 0]
           call add(l:out, [l:place, [['', l:place]], l:n, [[], []]])
-        elseif l:t =~# '\C^\%(macro\)\=module$'
+        elseif l:t =~# s:opens
           " (In a header: `ifdef A module m ( `else module m #(..) ( `endif has one list.)
           let l:in = 0
         endif
-        let l:last = l:t !~# '\C^\%(macro\)\=module$' ? l:t : l:last ==# 'extern' ? '' : 'module'
+        let l:last = l:t !~# s:opens ? l:t : index(['extern', 'virtual'], l:last) >= 0 ? '' : 'module'
       endif
     endfor
   endwhile
@@ -1049,7 +1066,7 @@ function! s:body(text, n, col, at, place) abort
   let l:words = map(['parameter', '`include', 'module', 'function', 'task', 'class'], '"\\C" . v:val . "\\>"')
   while l:nest >= 0
     let l:from = l:to + 1
-    let l:to = match(a:text.lines, '\C\<endmodule\>', l:from)
+    let l:to = match(a:text.lines, '\C\<end\%(module\|interface\)\>', l:from)
     let l:lines = a:text.lines[l:from : l:to]
     let l:some = [0] + s:lines_with(l:lines, l:words)
     let [l:i, l:k] = [-1, 0]
@@ -1638,11 +1655,11 @@ function! cavim#inst#header(module, known, ...) abort
   return l:best
 endfunction
 
-" The files that have a module with that name.
+" The files that have a module or an interface with that name.
 function! s:files_of(module) abort
   let l:reply = cavim#lsp#rpc('workspace/symbol', {'query': a:module}, {'handleError': 0})
   let l:found = get(l:reply, 'result', [])
-  let l:found = type(l:found) == v:t_list ? filter(copy(l:found), 'v:val.kind == 2 && v:val.name ==# a:module') : []
+  let l:found = type(l:found) == v:t_list ? filter(copy(l:found), 'index([2, 11], v:val.kind) >= 0 && v:val.name ==# a:module') : []
   return uniq(sort(map(l:found, 'cavim#lsp#fname_from_uri(v:val.location.uri)')))
 endfunction
 
@@ -1665,7 +1682,7 @@ endfunction
 let s:near_header = 3000
 function! s:enough(lines, module) abort
   let l:named = s:lines_with(a:lines, ['\%#=1\C\<' . escape(a:module, '$\') . '[[:alnum:]_$]\@!'])
-  let l:named = filter(l:named, 'a:lines[v:val] !~# "\\C\\<endmodule\\>"')
+  let l:named = filter(l:named, 'a:lines[v:val] !~# "\\C\\<end\\%(module\\|interface\\)\\>"')
   let l:to = empty(l:named) ? len(a:lines) : l:named[-1] + s:near_header
   if l:to + s:near_header < len(a:lines)
     for l:word in ['\Cparameter\>', '\C`include\>', '\C`define\>', '\C`undef\>']
@@ -1814,7 +1831,7 @@ function! s:more(params) abort
       endif
       let l:text = {'lines': s:one_line_comments(copy(l:in.all)), 'set': l:in.set}
     endif
-    let l:to = match(l:text.lines, '\C\<endmodule\>', l:body.from)
+    let l:to = match(l:text.lines, '\C\<end\%(module\|interface\)\>', l:body.from)
     let l:lines = l:text.lines[l:body.from : l:to]
     let l:line = l:in.line
     try
