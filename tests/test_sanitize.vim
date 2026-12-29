@@ -111,6 +111,19 @@ for [s:make, s:where] in [['echo from secret-host > ' . s:b . '/left.txt', 'in b
 endfor
 call TEqual(s:run(shellescape(s:d . '/b.tar.gz'))[0], 2, 'a tarball is only looked at')
 
+" A tarball in the bundle (the fixtures of the tests), and in the tarball of it.
+call mkdir(s:d . '/in/testdata', 'p')
+for [s:who, s:text, s:want] in [[s:nobody, 'nothing', 'sanitize: ok'], [s:nobody, 'from secret-host', 'private data in \(b/\)\?testdata\.tar\.gz/testdata/a\.sv'],
+      \ ['--owner=builder:1234 --group=0', 'nothing', 'the owner is not 0/0: \(b/\)\?testdata\.tar\.gz/testdata/a\.sv']]
+  call writefile([s:text], s:d . '/in/testdata/a.sv')
+  call system(printf('tar -C %s %s -czf %s testdata', shellescape(s:d . '/in'), s:who, s:d . '/b/testdata.tar.gz'))
+  for [s:rc, s:out] in [s:run('--check ' . s:b), s:tar(s:nobody)]
+    call TEqual(s:rc, s:want =~# 'ok$' ? 0 : 1, 'tarball inside: ' . s:want)
+    call TMatch(s:out, s:want, 'tarball inside: says ' . s:want)
+  endfor
+endfor
+call delete(s:d . '/b/testdata.tar.gz')
+
 " This check and its test hold none of the words themselves.
 call mkdir(s:d . '/self')
 for s:f in ['/scripts/el7/sanitize.sh', '/tests/test_sanitize.vim', '/scripts/el7/make-bundle.sh']

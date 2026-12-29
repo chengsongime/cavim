@@ -40,10 +40,10 @@ function! TMatch(str, pat, label) abort
   endif
 endfunction
 
-" Test fixture root (absolute).
+" Test fixture root (absolute).  In the offline bundle scripts/run-tests.sh unpacks them.
 function! TTestdata(...) abort
   let l:rel = a:0 ? join(a:000, '/') : ''
-  return g:cv_root . '/testdata' . (empty(l:rel) ? '' : '/' . l:rel)
+  return (empty($CAVIM_TESTDATA) ? g:cv_root . '/testdata' : $CAVIM_TESTDATA) . (empty(l:rel) ? '' : '/' . l:rel)
 endfunction
 
 " Is this EDA tool here to be run?  cavim-selftest leaves the real tools out unless

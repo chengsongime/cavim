@@ -138,7 +138,7 @@ etc/ripgreprc                     :Files / :Rg 的默认排除项
 scripts/extras/                   附带插件的版本锁定（pins.sh）和补丁
 scripts/fetch-extras.sh           取回附带插件到 build/extras（测试和打包都用）
 tests/                            无头 Vim 测试（每个 test_*.vim 一个 Vim 进程）
-testdata/                         测试夹具，每个目录自带 lazyverilog.toml 与 .f
+testdata/                         测试夹具（离线包里是 testdata.tar.gz），每个目录自带 lazyverilog.toml 与 .f
 scripts/install.sh                依赖安装脚本
 scripts/run-tests.sh              测试入口（CV_VIM / CAVIM_LSP 可指定 vim 与服务端）
 scripts/el7/                      CentOS 7 离线包：devel rpm 清单、Vim 编译、打包、包内启动器

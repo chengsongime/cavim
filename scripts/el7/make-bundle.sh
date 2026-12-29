@@ -78,7 +78,14 @@ B="$STAGE/$NAME"
 mkdir -p "$B"/{bin,libexec,server/glibc,vim}
 
 # Vim
-cp -a "$VIM_DIR/bin" "$VIM_DIR/share" "$VIM_DIR/VIM_VERSION" "$B/vim/"
+# Without what nobody needs here (18 MB): vim-leave-out.py says what.
+RT=share/vim/vim92
+python3 -I "$HERE/vim-leave-out.py" "$VIM_DIR/$RT" "$HERE/vim-languages.txt" > "$STAGE/left-out.txt"
+mapfile -t LEFT < "$STAGE/left-out.txt"
+[ "${#LEFT[@]}" -gt 500 ] || { echo "vim-leave-out.py: only ${#LEFT[@]} files" >&2; exit 1; }
+tar -C "$VIM_DIR" --anchored --no-wildcards "${LEFT[@]/#/--exclude=$RT/}" -c bin share VIM_VERSION | tar -x -C "$B/vim"
+awk -F'\t' 'NR == FNR { gone[$1] = 1; next } !($2 in gone)' <(sed -n 's|^doc/||p' "$STAGE/left-out.txt") \
+  "$VIM_DIR/$RT/doc/tags" > "$B/vim/$RT/doc/tags"
 cp "$vi" "$B/vim/BUILD-INFO.txt"
 cp "$HERE/bundle/system-vimrc" "$B/vim/share/vim/vimrc"
 cp "$HERE/bundle/system-gvimrc" "$B/vim/share/vim/gvimrc"
@@ -112,8 +119,10 @@ git -C "$ROOT" ls-files -z -c -o --exclude-standard -- . "${INTERNAL[@]/#/:!}" \
 ln -s vim/share/vim/vimfiles/pack/cavim/start/cavim/docs "$B/docs"
 
 # server tools + glibc 2.28
+# The other tools are links to lazyverilog-lsp, one program (build-server.sh).
 for t in $CV_TOOLS; do
-  install -m 0755 "$CV_SERVER_DIR/bin/$t" "$B/server/$t"
+  if [ -L "$CV_SERVER_DIR/bin/$t" ]; then ln -s "$(readlink "$CV_SERVER_DIR/bin/$t")" "$B/server/$t"
+  else install -m 0755 "$CV_SERVER_DIR/bin/$t" "$B/server/$t"; fi
 done
 install -m 0644 "$CV_SERVER_DIR/build-info.txt" "$B/server/BUILD-INFO.txt"
 G=$(mktemp -d "$BUILD_DIR/stage/glibc.XXXXXX")
@@ -165,9 +174,18 @@ left=$(find "$B" -name '*.orig' -o -name '*.rej')
 [ -z "$left" ] || { printf 'left by patch:\n%s\n' "$left" >&2; exit 1; }
 
 echo "== private data"
+# The fixtures of the tests as one file (scripts/run-tests.sh unpacks it), 1000 small
+# ones take 5 MB on a disk.  Cleaned first: in an archive it only looks.
+mv "$VF/start/cavim/testdata" "$STAGE/testdata"
+"$HERE/sanitize.sh" "$STAGE/testdata"
+tar -C "$STAGE" --owner=0 --group=0 --numeric-owner --sort=name -czf "$VF/start/cavim/testdata.tar.gz" testdata
 "$HERE/sanitize.sh" "$B"
 
 echo "== tar"
+# (A promise to the users, docs/BUNDLE.md: what makes it larger is decided, not overlooked.)
+size=$(du -sk "$B" | cut -f1)
+echo "unpacked: $((size / 1024)) MB"
+[ "$size" -le $((60 * 1024)) ] || { echo "the unpacked bundle is larger than 60 MB" >&2; exit 1; }
 # Without the login name of who built it.
 tar -C "$STAGE" --owner=0 --group=0 --numeric-owner --sort=name -czf "$OUT_DIR/$NAME.tar.gz" "$NAME"
 "$HERE/sanitize.sh" --check "$OUT_DIR/$NAME.tar.gz"

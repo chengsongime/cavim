@@ -1,0 +1,24 @@
+# The languages (syntax, ftplugin, indent) that the bundled Vim keeps, and with them
+# whatever their files load; make-bundle.sh leaves out the others (vim-leave-out.py).
+# hardware and EDA
+systemverilog verilog verilogams vhdl vera psl specman promela murphi edif abel ahdl bsdl openroad
+spice sdc tcl expect diva skill cdl def ampl pcap dts
+# shells and scripts
+sh csh tcsh zsh bash perl pod python python2 pyrex ruby lua awk sed dosbatch ps1 ps1xml
+# building
+make cmake automake config m4 ninja meson bzl groovy dockerfile kconfig swig
+# programming
+c cpp ch cuda opencl lpc java javascript javascriptreact typescript typescriptreact rust go gomod scala
+objc fortran asm asm68k masm nasm ia64 llvm ld lex yacc lisp scheme matlab octave r maxima mma sql sqloracle mysql plsql vb forth
+# data and settings
+json jsonc json5 xml xslt xsd dtd svg yaml toml dosini conf cfg desktop csv tsv pbtxt proto editorconfig jinja htmldjango
+fstab crontab passwd group limits sysctl systemd udevrules udevconf resolv services protocols hostconf hostsaccess
+env jq bc sshconfig sshdconfig sshknownhosts sshauthorizedkeys sudoers screen tmux readline terminfo xdefaults xmodmap xpm xpm2 dircolors
+# text
+text help man markdown rmd rst php asciidoc html xhtml css scss less tex plaintex bib texinfo groff nroff context gnuplot dot
+org postscr pdf rtf doxygen mail debcontrol spec
+# versions, logs, tools
+diff git gitcommit gitconfig gitignore gitattributes gitrebase gitsendemail svn hgcommit cvs cvsrc rcs rcslog
+changelog cmakecache log messages gdb gprof strace viminfo
+# Vim's own
+vim qf tags tutor tar ctrlh syntax synload syncolor nosyntax manual whitespace 2html colortest hitest

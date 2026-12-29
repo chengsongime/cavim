@@ -5,6 +5,7 @@ Cavim itself                MIT                licenses/Cavim.txt
   indent/systemverilog.vim  Vim licence        licenses/VIM-LICENSE.txt, a changed copy of Vim's file
 Vim 9.2                     Vim licence        vim/share/vim/vim92/LICENSE        https://github.com/vim/vim
   Changed by the patches in licenses/vim-patches; :version says so.
+  Some of its runtime files are left out (old release notes, tutors and languages).
 
 glibc 2.28                  LGPL 2.1 or later  licenses/glibc
   The shared libraries in server/glibc are unmodified files of the Rocky Linux 8 package

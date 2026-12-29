@@ -31,6 +31,39 @@ let s:kept = matchstr(s:out, 'results: \zs[^ \n]*')
 call TTrue(s:kept =~# '^' . s:base . '/run-' && isdirectory(s:kept), 'in memory: kept on the disk: ' . string([s:kept, s:base, isdirectory(s:kept)]))
 call TTrue(s:out !~# 'no 4 GB\|was not moved', 'in memory: and it was there')
 
+" In the offline bundle the fixtures are one file, unpacked for the run.
+let s:tree = s:tmp . '/tree'
+call mkdir(s:tree . '/tests', 'p')
+call mkdir(s:tree . '/scripts')
+call mkdir(s:tmp . '/fix/testdata/one', 'p')
+call writefile(['module packed; endmodule'], s:tmp . '/fix/testdata/one/a.sv')
+for s:f in ['scripts/run-tests.sh', 'tests/lib.vim', 'tests/minimal.vim', 'tests/run.vim']
+  call writefile(readfile(g:cv_root . '/' . s:f), s:tree . '/' . s:f)
+endfor
+for s:f in ['plugin', 'autoload']
+  call system(printf('ln -s %s %s', shellescape(g:cv_root . '/' . s:f), s:tree))
+endfor
+call writefile(['execute "source" fnameescape(expand("<sfile>:p:h") . "/lib.vim")',
+      \ "call TEqual(readfile(TTestdata('one', 'a.sv')), ['module packed; endmodule'], 'the fixture')",
+      \ "call TEqual(readfile(TCopyFixture('one') . '/a.sv'), ['module packed; endmodule'], 'a copy of it')",
+      \ "call TDone('test_packed')"], s:tree . '/tests/test_packed.vim')
+function! s:packed() abort
+  let l:out = system(printf('env -u CAVIM_TEST_SCRATCH -u CAVIM_TEST_RESULT -u MAKEFLAGS CAVIM_TESTDATA=/nowhere TMPDIR=%s CV_VIM=%s bash %s/scripts/run-tests.sh test_packed 2>&1',
+        \ s:tmp, shellescape(v:progpath), s:tree))
+  return [v:shell_error, l:out]
+endfunction
+call system(printf('tar -C %s/fix -czf %s/testdata.tar.gz testdata', s:tmp, s:tree))
+let [s:rc, s:out] = s:packed()
+call TEqual(s:rc, 0, 'fixtures in one file: ' . s:out)
+call TMatch(s:out, 'PASS  test_packed', 'fixtures in one file: the test ran')
+call writefile(['no archive'], s:tree . '/testdata.tar.gz')
+let [s:rc, s:out] = s:packed()
+call TEqual(s:rc, 1, 'fixtures that cannot be unpacked: stops')
+call TMatch(s:out, 'testdata.tar.gz cannot be unpacked', 'and says so')
+call mkdir(s:tree . '/testdata/one', 'p')
+call writefile(['module packed; endmodule'], s:tree . '/testdata/one/a.sv')
+call TEqual(s:packed()[0], 0, 'a directory of fixtures comes first')
+
 " A temporary directory that is not there yet is made, as before.
 let s:out = system(printf('env -u CAVIM_TEST_SCRATCH -u CAVIM_TEST_RESULT TMPDIR=%s/new/tmp bash %s no_such_test 2>&1', s:tmp, shellescape(g:cv_root . '/scripts/run-tests.sh')))
 call TEqual(v:shell_error, 0, 'a new TMPDIR: ' . s:out)

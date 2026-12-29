@@ -50,6 +50,11 @@ OUT_DIR="$(mktemp -d "${ram:-$BASE}/run-XXXXXX")" || exit 1
 find "$BASE" "${TMPDIR:-/tmp}/cavim-tests" -mindepth 1 -maxdepth 1 -type d -user "$(id -u)" \
   \( -name 'run[.-]*' -o -name 'one.*' \) ! -path "$OUT_DIR" -mtime +3 \
   -exec /bin/rm -rf -- {} + 2>/dev/null || true
+# In the offline bundle the fixtures are one file: a thousand small ones take 5 MB.
+if [ ! -d "$ROOT/testdata" ] && [ -f "$ROOT/testdata.tar.gz" ]; then
+  tar -xzf "$ROOT/testdata.tar.gz" -C "$OUT_DIR" || { echo "run-tests: $ROOT/testdata.tar.gz cannot be unpacked in $OUT_DIR" >&2; exit 1; }
+  export CAVIM_TESTDATA="$OUT_DIR/testdata"
+else unset CAVIM_TESTDATA; fi
 export CAVIM_TEST_SCRATCH="${CAVIM_TEST_SCRATCH:-$OUT_DIR/scratch}"
 # Before the tests start: Vim's mkdir(…, 'p') fails when another test creates the
 # same directory at that moment.

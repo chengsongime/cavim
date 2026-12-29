@@ -2,8 +2,10 @@
 " entries keep their lines, and the Vim of the bundle (scripts/el7/vim-patches)
 " goes through the lists once, not once for every place.
 execute 'source' fnameescape(expand('<sfile>:p:h') . '/lib.vim')
-call writefile(map(range(1, 4000), '"line " . v:val'), 'long.sv')
-noautocmd edit long.sv
+let s:dir = tempname()
+call mkdir(s:dir)
+call writefile(map(range(1, 4000), '"line " . v:val'), s:dir . '/long.sv')
+execute 'noautocmd edit' s:dir . '/long.sv'
 let s:b = bufnr('%')
 let s:other = bufadd('other.sv')
 " Every 100th entry is in this file: lines 1, 101, 201, ...

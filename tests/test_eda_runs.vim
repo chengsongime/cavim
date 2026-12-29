@@ -7,7 +7,7 @@
 execute 'source' fnameescape(expand('<sfile>:p:h') . '/lib.vim')
 
 let s:dir = TCopyFixture('eda_proj')
-let s:logs = g:cv_root . '/testdata/eda_logs'
+let s:logs = TTestdata('eda_logs')
 let s:fake = s:dir . '/fake-vcs.sh'
 call writefile([
       \ '#!/bin/sh',

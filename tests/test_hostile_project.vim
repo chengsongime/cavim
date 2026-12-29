@@ -92,11 +92,11 @@ call writefile(['#!/bin/sh', 'log=""; prev=""', 'for a in "$@"; do [ "$prev" = "
       \ 'printf "%s\n" "$@" > "$CVM_ARGS"'], s:bin . '/vcs')
 " SpyGlass reads its project file as Tcl.
 call writefile(['#!/bin/sh', 'd=$(dirname "$3")/cavim/consolidated_reports/t', 'mkdir -p "$d"',
-      \ 'cp ' . shellescape(g:cv_root . '/testdata/eda_logs/moresimple.rpt') . ' "$d/moresimple.rpt"',
+      \ 'cp ' . shellescape(TTestdata('eda_logs/moresimple.rpt')) . ' "$d/moresimple.rpt"',
       \ 'exec tclsh ' . shellescape(s:bin . '/prj.tcl') . ' "$3" "$CVM_ARGS"'], s:bin . '/spyglass')
 call writefile(['set out [open [lindex $argv 1] w]', 'foreach p {read_file set_option current_goal} {',
       \ '  proc $p args "global out; puts \$out \[join \[linsert \$args 0 $p\] \x01\]"', '}', 'source [lindex $argv 0]', 'puts $out done', 'close $out'], s:bin . '/prj.tcl')
-call writefile(['#!/bin/sh', 'exec tclsh ' . shellescape(g:cv_root . '/testdata/verdi_session/verdi.tcl') . ' "$@"'], s:bin . '/verdi')
+call writefile(['#!/bin/sh', 'exec tclsh ' . shellescape(TTestdata('verdi_session/verdi.tcl')) . ' "$@"'], s:bin . '/verdi')
 for s:tool in ['vcs', 'spyglass', 'verdi']
   call setfperm(s:bin . '/' . s:tool, 'rwxr-xr-x')
 endfor

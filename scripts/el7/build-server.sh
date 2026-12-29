@@ -31,8 +31,12 @@ podman run --rm --userns=keep-id \
   "$image" bash -euo pipefail -c '
     export HOME=/out/home; mkdir -p "$HOME"
     git config --global --add safe.directory "*"
+    # Small: 16 MB instead of 20 with -O3 and all functions, and as fast.
+    small="-O2 -DNDEBUG -ffunction-sections -fdata-sections"
     cmake -S /src -B . -DCMAKE_BUILD_TYPE=Release \
-      -DCMAKE_EXE_LINKER_FLAGS="-static-libgcc -static-libstdc++" >/dev/null
+      -DLAZYVERILOG_ONE_BINARY=ON \
+      -DCMAKE_C_FLAGS_RELEASE="$small" -DCMAKE_CXX_FLAGS_RELEASE="$small" \
+      -DCMAKE_EXE_LINKER_FLAGS="-static-libgcc -static-libstdc++ -Wl,--gc-sections -Wl,-O1" >/dev/null
     # A build that was killed leaves empty objects, newer than their sources.
     # They link: a file of tests was once missing from the test program so.
     find . -name "*.o" -size 0 -exec touch -d @0 {} +
@@ -44,8 +48,12 @@ podman run --rm --userns=keep-id \
     grep -E "warning: unused|Linking CXX executable" build.log || true
     # A new file renamed over the old one: a server still running from bin/
     # (an editor, a test left behind) would make cp fail with "Text file busy".
+    # lazyverilog-lsp is all of them, the other names are links to it: they share
+    # nearly all of their code, and as four programs they were 57 MB.
     for t in $tools; do
-      test -x "$t"; cp "$t" "/out/bin/.$t.new"; strip "/out/bin/.$t.new"; mv -f "/out/bin/.$t.new" "/out/bin/$t"
+      if [ "$t" = lazyverilog-lsp ]; then cp "$t" "/out/bin/.$t.new"; strip "/out/bin/.$t.new"
+      else ln -sfn lazyverilog-lsp "/out/bin/.$t.new"; fi
+      mv -fT "/out/bin/.$t.new" "/out/bin/$t"
     done
     for t in $tools; do
       max=$(objdump -T "/out/bin/$t" | grep -oE "GLIBC_[0-9.]+" | sort -Vu | tail -1)

@@ -225,6 +225,14 @@ if [ "$doctor" -eq 1 ]; then
   "$dest/bin/cavim-doctor" || true
 fi
 echo
+[ "$src" = "$dest" ] || echo "Not needed any more: $src"
+older=$(cd "$prefix" && for d in cavim-el7-* lazyverilog-el7-*; do
+  if [ -f "$d/VERSION" ] && [ "$d" != "$ver" ]; then du -sm "$d" 2>/dev/null | awk '{printf "  %s MB  ", $1}'; echo "$prefix/$d"; fi
+done)
+if [ -n "$older" ]; then
+  echo "Earlier versions, to go back to; delete those that you do not need:"
+  echo "$older"
+fi
 echo "Installed $ver.  Start with: cavim your_file.sv"
 echo "Optional full self-test (about 2 minutes; not run by install): cavim-selftest"
 echo "First steps: $prefix/current/docs/QUICKSTART.md"

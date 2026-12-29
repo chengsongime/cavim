@@ -144,7 +144,7 @@ Cavim 是 [LazyVerilog](https://github.com/lazyverilog/LazyVerilog) 语言服务
 
 ### 离线包（CentOS / RHEL 7，x86_64）
 
-从 [Releases](https://github.com/chengsongime/cavim/releases) 下载，约 40 MB，拷到工作站上：
+从 [Releases](https://github.com/chengsongime/cavim/releases) 下载，约 25 MB（装好后约 60 MB），拷到工作站上：
 
 ```sh
 tar xzf cavim-el7-*.tar.gz

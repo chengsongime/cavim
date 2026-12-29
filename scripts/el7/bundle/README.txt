@@ -164,7 +164,8 @@ lazyverilog.toml 里，不用改 ~/.vimrc（全部选项见 ~/.local/cavim/curre
 然后重新打开 gvim，用 cavim-doctor 核对版本。设置、收藏、lint 基线和撤销历史
 都还在。安装时用过 --prefix、--bindir 的，要带上同样的参数。
 旧目录已经删掉的，解压旧的离线包再运行 install.sh。
-每个版本约 120 MB，不会自动删除。确定不用了，可以自己删掉旧版本的目录，
+每个版本约 60 MB（20261229-ffb84db 及以前约 120 MB），不会自动删除，install.sh
+结束时会列出来。确定不用了，可以自己删掉旧版本的目录，
 不要删 current 指着的那个。
 
 几个人共用一份

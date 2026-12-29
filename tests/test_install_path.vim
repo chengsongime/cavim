@@ -85,6 +85,15 @@ let s:before = [s:lines('.bashrc'), s:lines('.cshrc')]
 call s:install('')
 call TEqual([s:lines('.bashrc'), s:lines('.cshrc')], s:before, 'a second install changes nothing')
 
+" ---- what can be deleted: the unpacked directory, earlier versions with their size ----
+call mkdir(s:home . '/.local/cavim/cavim-el7-20200101-abc', 'p')
+call mkdir(s:home . '/.local/cavim/cavim-el7-notes', 'p')
+call writefile(['bundle: cavim-el7-20200101-abc'], s:home . '/.local/cavim/cavim-el7-20200101-abc/VERSION')
+let s:out = s:install('')
+call TMatch(s:out, '\nNot needed any more: ' . escape(resolve(s:src), '.~') . '\n', 'the unpacked directory is not needed')
+call TMatch(s:out, '\nEarlier versions[^\n]*\n  \d\+ MB  [^\n]*/\.local/cavim/cavim-el7-20200101-abc\nInstalled ', 'an earlier version, and nothing else')
+call TTrue(isdirectory(s:home . '/.local/cavim/cavim-el7-20200101-abc'), 'it is only named')
+
 " ---- ~/bin at the end of PATH ----
 let s:path = '/usr/bin:/bin:' . s:home . '/bin'
 call s:all_find('cavim', s:path, 'in PATH already: left as it is')

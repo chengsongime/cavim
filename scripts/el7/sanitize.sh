@@ -9,7 +9,7 @@
 #   --check: only looks.
 #   FILE.tar.gz: only looks, and every entry must belong to 0/0 without a name.
 #   Looked at are the contents of files, the names of files and directories, and
-#   the targets of links.
+#   the targets of links; those of a .tar.gz inside of it too.
 # env:
 #   CV_PRIVATE_WORDS  file with one word per line that must not be in a bundle
 #                     (default: build/private-words.txt; never committed).  A line
@@ -58,7 +58,7 @@ list=$({
 } | sed 's/[[:space:]]*$//' | grep -v '^$' | sort -u)
 
 python3 -I - <(printf '%s\n' "$list") "$WHAT" <<'EOP' || exit 1
-import os, re, sys, tarfile
+import io, os, re, sys, tarfile
 
 words = [w.lower() for w in open(sys.argv[1], "rb").read().split(b"\n") if w]
 what = os.fsencode(sys.argv[2])
@@ -94,6 +94,18 @@ def entry(path, data, target):
         report("private data in the target of the link", path)
     if data is not None and found(data):
         report("private data in", path)
+    if data is not None and path.lower().endswith((b".tar.gz", b".tgz")):
+        archive(io.BytesIO(data), path + b"/")
+
+
+def archive(file, above):
+    with tarfile.open(fileobj=file, encoding="utf-8", errors="surrogateescape") as t:
+        for m in t:
+            path = above + os.fsencode(m.name)
+            if (m.uid, m.gid) != (0, 0) or m.uname not in ("", "root") or m.gname not in ("", "root"):
+                report("the owner is not 0/0:", path)
+            entry(path, t.extractfile(m).read() if m.isreg() else None,
+                  os.fsencode(m.linkname) if m.issym() or m.islnk() else None)
 
 
 if os.path.isdir(what):
@@ -109,13 +121,8 @@ if os.path.isdir(what):
                     data = f.read()
             entry(os.path.relpath(p, what), data, link)
 else:
-    with tarfile.open(what, encoding="utf-8", errors="surrogateescape") as t:
-        for m in t:
-            path = os.fsencode(m.name)
-            if (m.uid, m.gid) != (0, 0) or m.uname not in ("", "root") or m.gname not in ("", "root"):
-                report("the owner is not 0/0:", path)
-            entry(path, t.extractfile(m).read() if m.isreg() else None,
-                  os.fsencode(m.linkname) if m.issym() or m.islnk() else None)
+    with open(what, "rb") as f:
+        archive(f, b"")
 sys.exit(1 if bad else 0)
 EOP
 echo "sanitize: ok ($(wc -l <<< "$list") words)"

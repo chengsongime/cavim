@@ -67,7 +67,7 @@ call TEqual(s:prj[-2 :], ['read_file -type awl ' . s:awl, 'current_goal lint/lin
 call cavim#config_set({'eda': {'spyglass_prj': []}})
 
 " --- VCS logs ---------------------------------------------------------------
-let s:logs = g:cv_root . '/testdata/eda_logs'
+let s:logs = TTestdata('eda_logs')
 let s:it = cavim#eda#parse_vcs_log(readfile(s:logs . '/vcs_lint.log'), '/w')
 call TEqual(len(s:it), 3, 'lint log: 3 messages')
 call TEqual([s:it[0].type, s:it[0].filename, s:it[0].lnum], ['W', '/w/m_top.sv', 5], 'Lint-[UI] location')
