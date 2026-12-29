@@ -5,9 +5,14 @@ let s:tmp = tempname()
 call mkdir(s:tmp . '/none', 'p')
 let s:lsp = filter(split(&packpath, ','), {_, d -> !empty(glob(d . '/pack/*/*/lsp/autoload/lsp/options.vim'))})
 
+" (A copy of the plugin: in the bundle the client is beside it and is always found.)
+let s:root = s:tmp . '/cavim'
+call mkdir(s:root)
+call system('cd ' . shellescape(g:cv_root) . ' && cp -r $(ls -d plugin autoload ftdetect ftplugin indent syntax after 2>/dev/null) ' . shellescape(s:root))
+
 function! s:start(encoding, packpath) abort
   call writefile(['set nocompatible', 'set encoding=' . a:encoding,
-        \ 'let &packpath = ' . string(a:packpath), 'let &runtimepath = ' . string(g:cv_root . ',' . $VIMRUNTIME),
+        \ 'let &packpath = ' . string(a:packpath), 'let &runtimepath = ' . string(s:root . ',' . $VIMRUNTIME),
         \ 'silent! packadd lsp'], s:tmp . '/rc.vim')
   call delete(s:tmp . '/out')
   call system(printf('%s -es -Nu %s -i NONE -n -c %s -c "qa!" < /dev/null', shellescape(v:progpath), s:tmp . '/rc.vim',

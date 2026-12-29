@@ -223,6 +223,7 @@ source 环境脚本 → cd 工程 → cavim 文件
 | 找不到 `vcs`、`spyglass`、`verdi` | 退出 gvim，source EDA 环境脚本后，在同一个终端启动 |
 | VCS 没跑起来，看不出原因 | 看底部那行总结，再用 `:vcslog` 打开日志 |
 | 启动或界面不正常 | 在终端运行 `cavim-doctor` |
+| 怀疑和自己装的 Vim 插件冲突 | 用 `cavim --alone top.sv` 启动，不读 `~/.vimrc` 和 `~/.vim`，看问题还在不在 |
 
 更多的见[已知问题](KNOWN_ISSUES.md)。全部命令和选项见[使用手册](MANUAL.md)。
 

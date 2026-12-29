@@ -60,10 +60,11 @@ function! cavim#complete#first() abort
 endfunction
 
 function! cavim#complete#enter() abort
-  if !pumvisible()
-    return "\<CR>"
+  if pumvisible() && complete_info(['selected']).selected >= 0
+    return "\<C-y>"
   endif
-  return complete_info(['selected']).selected >= 0 ? "\<C-y>" : "\<C-y>\<CR>"
+  " (A line break: of the user's own <CR> if there is one, vim-endwise for example.)
+  return (pumvisible() ? "\<C-y>" : '') . cavim#others#pass('<CR>', 'i')
 endfunction
 
 function! cavim#complete#close() abort

@@ -6,6 +6,23 @@
 
 “默认值变化”是升级后不改设置也会看到的不同。
 
+## 20261229-74d3a5b
+
+这一版主要是体积变小：安装后从约 120 MB 降到约 60 MB，下载从 44 MB 降到约 22 MB。编辑、检查、跳转等功能和速度不变。
+
+### 新增
+
+- `install.sh` 结束时列出可以删掉的东西：解压目录，以及 `~/.local/cavim` 下各个旧版本和它们的大小。它不会替你删除。
+
+### 修复
+
+- 服务端和 `lazyverilog-fmt`、`lazyverilog-lint`、`lazyverilog-rtltree` 合成一个程序，后三个是指向它的链接，命令和用法不变。
+- 测试用的文件打成一个压缩包，`cavim-selftest` 运行时自己解开。
+
+### 默认值变化
+
+- 随包的 Vim 去掉了芯片项目里用不到的部分：旧版本的更新说明，其他操作系统的帮助，英文和中文以外的教程，冷门语言的语法文件。Verilog / SystemVerilog、VHDL、Tcl、SDC、SPICE、Python、Perl、各种 shell、Makefile、CMake、C/C++、JSON、YAML、TOML、XML、HTML、Markdown 等约两百种都在。要用去掉的语言，把它的语法文件放到 `~/.vim/syntax/`。
+
 ## 20261229-ffb84db
 
 ### 新增

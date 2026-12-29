@@ -32,6 +32,7 @@ function! cavim#defaults() abort
         \ 'clock_domains': {},
         \ 'backspace_key': 1,
         \ 'auto_complete': 1,
+        \ 'quiet_others': 1,
         \ 'comment_continue': 0,
         \ 'inst_complete': 1,
         \ 'inst_name': 'U_{MODULE}',
@@ -309,6 +310,7 @@ function! cavim#attach_buffer() abort
   call cavim#fold#setup_window()
   call cavim#fold#attach(bufnr('%'))
   call cavim#complete#attach()
+  call cavim#others#attach()
   call cavim#backspace#attach()
   let l:cfg = cavim#config()
   if empty(l:cfg.comment_continue)
@@ -452,6 +454,7 @@ function! cavim#info() abort
   call add(l:lines, '  filetype   : ' . &filetype)
   call add(l:lines, '  buffer uri : ' . (expand('%') ==# '' ? '-' : cavim#lsp#buffer_uri()))
   call add(l:lines, '  extras     : ' . (cavim#extras#enabled() ? join(cavim#extras#status(), ' ') : 'off (extras.enable = 0)'))
+  let l:lines += map(cavim#others#report(), {i, line -> (i ? '               ' : '  plugins    : ') . line})
   call add(l:lines, '  lowercase  : ' . cavim#cmdline#status())
   call add(l:lines, '  backspace  : ' . cavim#backspace#status())
   call cavim#ui#preview('Cavim Info', l:lines)

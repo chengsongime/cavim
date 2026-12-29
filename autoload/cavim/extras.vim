@@ -36,7 +36,7 @@ let s:plugins = [
       \ ['vim-vsnip',        'extra',   'exists("g:loaded_vsnip")'],
       \ ['vim-surround',     'extra',   'exists("g:loaded_surround")'],
       \ ['vim-easy-align',   'extra',   'exists("g:loaded_easy_align_plugin")'],
-      \ ['vim-signify',      'extra',   'exists("g:loaded_signify")'],
+      \ ['vim-signify',      'extra',   'exists("g:loaded_signify") || exists("g:loaded_gitgutter")'],
       \ ['fzf',              'extra',   'exists("g:loaded_fzf")'],
       \ ['fzf.vim',          'extra',   'exists("g:loaded_fzf_vim")'],
       \ ]

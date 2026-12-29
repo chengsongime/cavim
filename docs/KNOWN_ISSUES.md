@@ -14,6 +14,7 @@
 | 只在 CentOS 7.9 上完整测过，没有在真实的 RHEL 7.0 机器上试过 | 装好后先运行 `cavim-doctor`，再运行 `cavim-selftest` |
 | 工程或家目录在 NFS 上、磁盘写满、超出配额，都没有测过 | 没有绕法。大改之前先提交到版本库 |
 | `~/.vimrc` 里有 `set encoding=cp936`（或 `gbk`、`euc-cn`）时，启动提示 LSP 客户端没有加载，补全、跳转和检查不能用 | 删掉这一行。Cavim 用 UTF-8，GB18030 编码的文件照样能打开，保存时编码不变 |
+| `~/.vim` 里的插件和 Cavim 冲突。常见的二十来种已经处理，但只用模拟的插件测过，见[手册](MANUAL.md#和自己的-vim-插件一起用) | 用 `cavim --alone top.sv` 启动（不读 `~/.vimrc` 和 `~/.vim`）。这样正常的话，报告问题，写上插件的名字 |
 | 界面语言只用 `en_US.UTF-8` 完整测过 | 中文乱码时，先 `setenv LANG en_US.UTF-8`（bash：`export LANG=en_US.UTF-8`）再启动 |
 
 ## 检查

@@ -76,6 +76,19 @@ filetype plugin indent on
 if !exists('g:syntax_on')
   syntax enable
 endif
+" The LSP client of Cavim, before a copy of it in ~/.vim: only one can be loaded.
+let s:client = expand('<sfile>:p:h') . '/vimfiles/pack/cavim/opt/lsp'
+if filereadable(s:client . '/plugin/lsp.vim')
+  let &runtimepath .= ',' . s:client
+  execute 'source' fnameescape(s:client . '/plugin/lsp.vim')
+endif
+unlet s:client
+" This Vim has no Python: these two would say so in a window or with a prompt at
+" every start.
+if !has('python3')
+  let g:UltiSnipsNoPythonWarning = 1
+  let g:loaded_youcompleteme = 1
+endif
 if !exists('g:colors_name')
   set background=dark
   silent! colorscheme retrobox

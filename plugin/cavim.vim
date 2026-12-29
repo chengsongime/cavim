@@ -27,8 +27,20 @@ if v:version < 900
   finish
 endif
 
-" Load the LSP client if the user has not already done so.
-if !exists('*LspAddServer')
+" Load the LSP client if the user has not already done so.  In the bundle it is the
+" copy beside this plugin ($VIM/vimrc has loaded it), never one of ~/.vim, which
+" lacks our changes.  Once more where it reads settings of ~/.vimrc, and after
+" vim-lsp, which has seven commands of the same names (:LspHover).
+let s:beside = expand('<sfile>:p:h:h:h:h') . '/opt/lsp'
+if filereadable(s:beside . '/plugin/lsp.vim')
+  if index(split(&runtimepath, ','), s:beside) < 0
+    let &runtimepath .= ',' . s:beside
+  endif
+  if !exists('*LspAddServer') || exists('g:lsp_loaded') || exists('g:lsp_options') || exists('g:lsp_servers')
+    unlet! g:loaded_lsp
+    execute 'source' fnameescape(s:beside . '/plugin/lsp.vim')
+  endif
+elseif !exists('*LspAddServer')
   try
     packadd lsp
   catch
@@ -73,6 +85,8 @@ augroup cavim
   autocmd CursorMoved *.sv,*.svh,*.v,*.vh call cavim#diagline#moved()
   " Vim calls every *.h a C header (no :setfiletype: it has done so by now).
   autocmd BufRead *.h if cavim#ftdetect#verilog_header() | set filetype=verilog | endif
+  " Before the next: another plugin may have given these files a name of its own.
+  autocmd BufNewFile,BufRead *.sv,*.svh,*.v,*.vh,*.vi,*.vinc,*.vlib call cavim#others#filetype()
   autocmd FileType verilog,systemverilog call cavim#attach_buffer()
   autocmd BufEnter *.sv,*.svh,*.v,*.vh call cavim#tree#sync()
   autocmd BufEnter,FocusGained *.sv,*.svh,*.v,*.vh call cavim#profile#check()
@@ -233,9 +247,11 @@ call cavim#extras#load()
 let s:client = exists('*LspAddServer')
 if s:client && &encoding !=# 'utf-8'
   " Its scripts are UTF-8: with a Chinese 'encoding' they stop with E696, some
-  " of them only when they are first used.
+  " of them only when they are first used.  ($VIM/vimrc has loaded these before
+  " ~/.vimrc changed it: the corners of a frame, which stop them, are asked too.)
   try
     call LspOptionsGet()
+    call eval("['\xe2\x94\x80', '\xe2\x94\x82', '\xe2\x95\xad', '\xe2\x95\xae', '\xe2\x95\xaf', '\xe2\x95\xb0']")
   catch
     let s:client = 0
   endtry
@@ -244,7 +260,8 @@ if s:client
   call cavim#setup()
 else
   echohl WarningMsg
-  if &encoding !=# 'utf-8' && !empty(globpath(&packpath, 'pack/*/*/lsp/autoload/lsp/options.vim', 0, 1))
+  if &encoding !=# 'utf-8' && (filereadable(s:beside . '/autoload/lsp/options.vim')
+        \ || !empty(globpath(&packpath, 'pack/*/*/lsp/autoload/lsp/options.vim', 0, 1)))
     echomsg "[Cavim] the LSP client does not load with 'encoding' " . &encoding
           \ . ': delete "set encoding=..." from ~/.vimrc'
   else

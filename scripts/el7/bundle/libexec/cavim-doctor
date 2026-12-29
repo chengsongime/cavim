@@ -81,9 +81,10 @@ hit=$(printf 'module m;\nendmodule\n' | "$here/bin/rg" -n endmodule 2>&1)
 echo "your vim startup (~/.vimrc + plugins) with the bundled vim:"
 tmp=$(mktemp)
 # No -N: started like cavim, so $VIM/vimrc runs with 'compatible' still on.
-"$vim" -X -i NONE --not-a-term \
-  -c "call writefile(['lsp_client=' . exists('*LspAddServer'), 'plugin=' . exists('g:loaded_cavim'), 'server=' . cavim#lsp_path(), 'extras=' . join(cavim#extras#status(), ' '), 'extras_enabled=' . cavim#extras#enabled()] + split(execute('messages'), \"\n\"), '$tmp')" \
-  -c 'qall!' </dev/null >/dev/null 2>&1
+# The empty lines answer "Press ENTER" after errors, which are what is asked for.
+yes '' 2>/dev/null | head -500 | "$vim" -X -i NONE --not-a-term \
+  -c "call writefile(['lsp_client=' . exists('*LspAddServer'), 'plugin=' . exists('g:loaded_cavim'), 'server=' . cavim#lsp_path(), 'extras=' . join(cavim#extras#status(), ' '), 'extras_enabled=' . cavim#extras#enabled()] + map(cavim#others#report(), '\"others=\" . v:val') + split(execute('messages'), \"\n\"), '$tmp')" \
+  -c 'qall!' >/dev/null 2>&1
 if [ -s "$tmp" ]; then
   grep -q '^lsp_client=1' "$tmp" && ok "yegappan/lsp client loaded" || bad "yegappan/lsp client not loaded"
   grep -q '^plugin=1' "$tmp" && ok "cavim plugin loaded" || bad "cavim plugin not loaded"
@@ -94,8 +95,12 @@ if [ -s "$tmp" ]; then
   else
     case " $ex " in *':missing'*|*':error'*|'  ') bad "extra plugins: ${ex:-none loaded}" ;; *) ok "extra plugins: $ex" ;; esac
   fi
+  # Your own plugins that want the same as Cavim, and what is done about each.
+  grep '^others=' "$tmp" | cut -d= -f2- | while IFS= read -r line; do
+    case "$line" in *'remove it') warn "your plugins: $line" ;; *) ok "your plugins: $line" ;; esac
+  done
   errs=$(grep -E '^E[0-9]+:|Error detected' "$tmp")
-  [ -z "$errs" ] && ok "no errors during startup" || { warn "errors during startup (check ~/.vimrc):"; echo "$errs" | sed 's/^/           /'; }
+  [ -z "$errs" ] && ok "no errors during startup" || { warn "errors during startup (check ~/.vimrc and ~/.vim; cavim --alone starts without them):"; echo "$errs" | sed 's/^/           /'; }
 else
   bad "vim startup check produced no output"
 fi

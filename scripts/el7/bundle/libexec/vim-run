@@ -1,6 +1,7 @@
 #!/bin/sh
 # Launcher for the bundled Vim 9.  bin/cavim, the only command for users, opens
-# gvim: cavim FILE, cavim -d OLD NEW, cavim -R FILE.
+# gvim: cavim FILE, cavim -d OLD NEW, cavim -R FILE.  cavim --alone FILE leaves out
+# ~/.vimrc and ~/.vim, to see whether a plugin there is the cause of a problem.
 # The bundle is relocatable: everything is found relative to this file.
 self=$(readlink -f "$0")
 here=$(cd "$(dirname "$self")/.." && pwd)
@@ -30,6 +31,12 @@ case "$(basename "$0")" in
       echo "cavim: cannot open a window, $why." >&2
       echo "  Start it in a terminal of the desktop (VNC, for example), or log in with: ssh -X" >&2
       exit 1
+    fi
+    if [ "$1" = --alone ]; then
+      shift
+      # ($VIM is a path of this bundle; -N: no ~/.vimrc is found that would say so.)
+      set -- -N -u "$VIM/vimrc" -U "$VIM/gvimrc" \
+        --cmd 'let [&rtp, &pp] = map([&rtp, &pp], {_, dirs -> join(filter(split(dirs, ","), {_, d -> stridx(expand(d), $VIM) == 0}), ",")})' "$@"
     fi
     set -- -g "$@" ;;
 esac

@@ -41,6 +41,28 @@ Cavim 把 [LazyVerilog](https://github.com/lazyverilog/LazyVerilog) 的编辑器
 
 新旧两份插件不要同时装，启动时会提示旧的那份在哪里。
 
+## 和自己的 Vim 插件一起用
+
+`cavim` 照常读 `~/.vimrc` 和 `~/.vim`。那里的插件和 Cavim 要同一样东西时，只在 Verilog/SystemVerilog 文件里这样处理，其他文件不变：
+
+| 你装的 | 在 RTL 文件里 |
+|---|---|
+| 把 `.v`、`.sv` 设成别的文件类型的（如 `verilog_systemverilog.vim`） | 类型改回 `verilog` / `systemverilog`，否则补全、检查、跳转都不会启动 |
+| 另一份 `yegappan/lsp` | 不用它，用随包的那份（带 Cavim 需要的修改） |
+| `vim-lsp` | 可以同时装；重名的几个命令（如 `:LspHover`）是 Cavim 的 |
+| 自动弹补全菜单的：coc.nvim、asyncomplete、AutoComplPop、MUcomplete、neocomplcache、neocomplete、vim-auto-popmenu | 关掉，只留一个菜单 |
+| 自动检查的：ALE、Syntastic | 关掉，检查由 Cavim 做 |
+| 自动补括号的：auto-pairs、delimitMate | 照常用，只是不再配对 `'` 和 `` ` ``（`8'hff`、`` `define `` 里它们是单个的） |
+| 映射了回车、`<Tab>` 的：vim-endwise、Supertab、SnipMate 等 | 照常用。菜单里选中了一项时回车是确认；刚展开的代码片段或例化还有空要填时，`<Tab>` 先跳到下一处 |
+| vim-gitgutter | 用你的，随包的 vim-signify 不启动 |
+| UltiSnips、YouCompleteMe | 用不了：随包的 Vim 没有 Python。启动时不再弹提示 |
+
+`:cvinfo` 的 `plugins` 行和 `cavim-doctor` 列出找到了哪些、怎么处理的。
+
+- 不要 Cavim 动它们：`let g:cavim = {'quiet_others': 0}`。文件类型仍然会改回来。
+- 只想留某一个：在 `~/.vimrc` 里给缓冲区设好它自己的开关，Cavim 不改已有的值，如 `autocmd FileType verilog,systemverilog let b:ale_enabled = 1`。
+- 怀疑问题是自己的插件引起的：`cavim --alone top.sv` 不读 `~/.vimrc` 和 `~/.vim`。这样启动后正常，就是其中某个插件的原因。
+
 ## 命令改名（2026-12-24）
 
 命令名统一成 `cv` + 对象 + 变体，同一对象的命令按 `<Tab>` 时排在一起；调用外部工具的命令用工具名。
@@ -131,6 +153,7 @@ autoload/cavim/lint.vim     Lint / LintAll
 autoload/cavim/codeaction.vim 代码动作、AutoWire、AutoFF
 ftdetect/cavim.vim          *.sv/*.svh -> systemverilog，*.v/*.vh/*.vi/*.vinc/*.vlib -> verilog
 autoload/cavim/ftdetect.vim 内容是 Verilog 的 *.h -> verilog
+autoload/cavim/others.vim   和 ~/.vim 里别的插件共存：文件类型、补全菜单、回车和 Tab
 autoload/cavim/extras.vim   附带插件的加载、设置、按键、片段展开、新文件模板
 after/ indent/                    内置 Verilog/SV 语法、matchit、缩进的修复（见 docs/EXTRAS.md）
 snippets/ templates/              代码模板库、新文件模板
@@ -415,6 +438,7 @@ AutoWire、Connect、Interface 等操作在写入前检查整组编辑。若会�
 | `clock_domains` | `{}` | 用完整展开路径指定接口时钟域，如 `{'TOP.U_A.out': 'pixel', 'TOP.U_B.in': 'core'}`，优先于时钟连线推断 |
 | `lowercase_commands` | `1` | 命令用小写输入和补全（接管 `:` 命令行的 `<Tab>`/`<S-Tab>`/`<CR>`） |
 | `backspace_key` | `1` | 退格键总能删字：`.vimrc` 里的 `backspace` 缺 `indent`/`eol`/`start`（如 `set backspace=1`）时补全。打开第一个 Verilog 文件时执行，`:cvinfo` 的 `backspace` 行显示当前状态；`0` 不改 |
+| `quiet_others` | `1` | `~/.vim` 里别的补全、检查、自动括号插件在 Verilog 文件里让位给 Cavim，见[和自己的 Vim 插件一起用](#和自己的-vim-插件一起用)；`0` 不动它们 |
 | `comment_continue` | `0` | `0`：在 `//` 注释行按回车或 `o`，下一行不自动带 `//`；`1`：沿用 Vim 的 `formatoptions`（自动续注释） |
 | `auto_complete` | `1` | `1`：打字时自动弹出补全菜单，`<Down>` / `Ctrl-N` 选中（`Ctrl-Space` 选中第一项）后按回车或 `Ctrl-Y` 确认，没有选中时回车照常换行，`Ctrl-E` 关掉菜单，继续输入时再出现；`0`：不自动弹，要用时按 `Ctrl-Space`（或 `Ctrl-X Ctrl-O`；自己映射过的键不动），第一项已选中，回车确认 |
 | `inst_complete` | `1` | 模块体里单独一行补全出的模块名直接展开成完整例化（AutoInst），光标停在实例名；`0` 只插入模块名 |

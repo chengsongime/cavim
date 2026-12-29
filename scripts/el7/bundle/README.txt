@@ -58,6 +58,7 @@ install.sh 会把命令目录写进 ~/.bashrc 和 ~/.cshrc（有 ~/.tcshrc 时�
     cavim                 打开 gvim（会读你自己的 ~/.vimrc），只有这一个入口
                           比较两个文件：cavim -d 旧 新    只读查看：cavim -R 文件
                           要有图形桌面；ssh 登录的加 -X
+    cavim --alone 文件    同上，但不读 ~/.vimrc 和 ~/.vim（查是不是自己的插件引起的问题）
     cavim-doctor          自检：Vim、GUI、服务端、你的 ~/.vimrc 启动是否报错
     cavim-selftest        跑完整功能测试（约 2 分钟），不启动真实的 VCS/SpyGlass/Verdi
     cavim-selftest --eda  连同真实的 VCS/SpyGlass/Verdi 一起测（要许可证，时间看工具快慢）
