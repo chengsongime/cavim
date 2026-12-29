@@ -65,11 +65,35 @@ for s:enc in ['cp936', 'euc-cn', 'latin1']
   call TEqual([v:shell_error, readfile(s:tmp . '/enc.result')], [0, ['test_one: 2 passed, 0 failed']], 'started with encoding=' . s:enc)
 endfor
 
+" Nothing of whoever runs the tests is loaded: not their plugins, not their packages.
+let s:dirs = map(['~/.vim', '~/.config/vim'], 'expand(v:val)') + (empty($XDG_CONFIG_HOME) ? [] : [$XDG_CONFIG_HOME . '/vim'])
+let s:dirs += map(copy(s:dirs), 'v:val . "/after"')
+call TEqual(filter(split(&runtimepath, ','), 'index(s:dirs, v:val) >= 0'), [], 'runtimepath without ~/.vim')
+call TTrue(index(split(&runtimepath, ','), $VIMRUNTIME) > 0, 'and with the files of Vim')
+call TEqual(filter(split(&packpath, ','), 'index(s:dirs, v:val) >= 0'), [], 'packpath without ~/.vim')
+call TEqual(&shell, '/bin/bash', 'the shell that the tests write commands for')
+" cavim-selftest: the packages of the bundle.
+let s:wrapper = g:cv_root . '/scripts/el7/bundle/libexec/cavim-selftest'
+let s:wrapper = filereadable(s:wrapper) ? s:wrapper : exepath('cavim-selftest')
+let s:plug = s:tmp . '/b/vim/share/vim/vimfiles/pack/cavim/start/cavim/scripts'
+call mkdir(s:plug, 'p')
+call mkdir(s:tmp . '/b/bin')
+call writefile(readfile(s:wrapper), s:tmp . '/b/bin/cavim-selftest')
+call writefile(['echo "$CAVIM_PACKPATH $1"', 'echo "$CAVIM_TEST_NO_EDA $CV_TEST_TIMEOUT"'], s:plug . '/run-tests.sh')
+call TEqual(systemlist('env -u CV_TEST_TIMEOUT -u CAVIM_TEST_NO_EDA sh ' . s:tmp . '/b/bin/cavim-selftest nav'), [resolve(s:tmp) . '/b/vim/share/vim/vimfiles nav', '1 600'],
+      \ 'cavim-selftest: packages, no real EDA tools, more time')
+call TEqual(systemlist('env -u CV_TEST_TIMEOUT -u CAVIM_TEST_NO_EDA sh ' . s:tmp . '/b/bin/cavim-selftest --eda nav'), [resolve(s:tmp) . '/b/vim/share/vim/vimfiles nav', ' 600'],
+      \ 'cavim-selftest --eda: with them')
+let $CAVIM_TEST_NO_EDA = '1'
+call TEqual(TTool('sh'), 0, 'a tool that is not to be run')
+let $CAVIM_TEST_NO_EDA = ''
+call TEqual([TTool('sh'), TTool('no_such_tool')], [1, 0], 'one that is')
+
 " A Vim that cannot start: says so once, and runs no test.
 function! s:with(script) abort
   call writefile(['#!/bin/sh'] + a:script, s:tmp . '/vim')
   call setfperm(s:tmp . '/vim', 'rwx------')
-  let l:out = system(printf('env -u CAVIM_TEST_SCRATCH -u CAVIM_TEST_RESULT TMPDIR=%s/new CV_VIM=%s/vim bash %s test_run_tests 2>&1',
+  let l:out = system(printf('env -u CAVIM_TEST_SCRATCH -u CAVIM_TEST_RESULT CV_TEST_TIMEOUT=1 TMPDIR=%s/new CV_VIM=%s/vim bash %s test_run_tests 2>&1',
         \ s:tmp, s:tmp, shellescape(g:cv_root . '/scripts/run-tests.sh')))
   return [v:shell_error, l:out]
 endfunction
@@ -81,4 +105,8 @@ call TTrue(s:out !~# 'FAIL', 'no list of failed tests')
 let [s:rc, s:out] = s:with(['[ "$1" = --version ] && exit 0', 'echo "line  142:"', 'echo "E696: Missing comma in List"', 'exit 1'])
 call TEqual(s:rc, 1, 'Vim stops early: fails')
 call TMatch(s:out, 'FAIL  test_run_tests  (rc=1)\_s*line  142:\_s*E696: Missing comma', 'and shows the error')
+call TMatch(s:out, 'failed: test_run_tests\n  run_tests: E696: Missing comma in List\n', 'and one short line at the end')
+let [s:rc, s:out] = s:with(['[ "$1" = --version ] && exit 0', 'exec sleep 20'])
+call TMatch(s:out, 'FAIL  test_run_tests  (stopped after 1 s, rc=124)', 'too slow: says so')
+call TMatch(s:out, '\n  run_tests: stopped after 1 s\n', 'at the end too')
 call TDone('test_run_tests')

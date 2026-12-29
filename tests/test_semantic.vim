@@ -17,7 +17,7 @@ call TMatch(s:stress, '`ifdef ASSERT_ON\n[^\n]*\nassert property', 'stress asser
 let s:src = 'tb_stream.sv -f files.f'
 if executable('iverilog') && executable('vvp')
   let s:cmd = 'iverilog -g2012 -s TB_STREAM -o sim.out ' . s:src . ' && vvp -n sim.out'
-elseif executable('vcs')
+elseif TTool('vcs')
   let s:cmd = 'vcs -full64 -sverilog -timescale=1ns/1ps -top TB_STREAM ' . s:src
         \ . ' > vcs.log 2>&1 && ./simv'
 else

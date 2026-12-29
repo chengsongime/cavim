@@ -22,7 +22,7 @@ set shell=/bin/sh shellcmdflag=-c shellredir=>%s\ 2>&1 shellquote= shellxquote=
 let s:fifo = tempname()
 call system('mkfifo ' . shellescape(s:fifo))
 call system(printf('TERM=xterm timeout 100 script -qec %s /dev/null <>%s >/dev/null 2>&1',
-      \ shellescape(printf('%s --cmd "let g:cv_test_cfg = {''auto_complete'': 1}" -Nu %s -i NONE -S %s', v:progpath,
+      \ shellescape(printf('%s -Nu %s -i NONE -S %s', v:progpath,
       \ g:cv_root . '/tests/minimal.vim', g:cv_root . '/tests/drive_system_tasks.vim')),
       \ shellescape(s:fifo)))
 let s:lines = filereadable($CV_DRIVE_OUT) ? readfile($CV_DRIVE_OUT) : []

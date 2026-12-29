@@ -2,10 +2,10 @@ Command: vcs -full64 -sverilog +lint=all -timescale=1ns/1ps -F /work/proj/p3/fil
 -Mdir=/work/proj/p3/.cache/lazyverilog/eda/vcs/csrc -o /work/proj/p3/.cache/lazyverilog/eda/vcs/simv \
 -l /work/proj/p3/.cache/lazyverilog/eda/vcs/runs/20261222-191646-22815-1/vcs.log \
 /work/proj/p3/model.c
-                         Chronologic VCS (TM)
-         Version T-2022.06_Full64 -- Tue Dec 22 19:16:47 2026
+                    (A sample for the tests of Cavim.)
+                    (Written in the form that its parser reads;
 
-                    (The notice of the vendor is left out.)
+                    this is not the log of a tool.)
 
 
 

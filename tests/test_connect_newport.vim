@@ -39,7 +39,7 @@ endfunction
 let s:srcs = 'top.sv core.sv fifo.sv uart.sv'
 if executable('iverilog')
   let s:compiler = 'iverilog -g2012 -s top -o /dev/null ' . s:srcs
-elseif executable('vcs')
+elseif TTool('vcs')
   let s:obj = tempname()
   let s:compiler = printf('vcs -full64 -sverilog -top top -Mdir=%s -o %s %s',
         \ shellescape(s:obj . '.csrc'), shellescape(s:obj . '.simv'), s:srcs)

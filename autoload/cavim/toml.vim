@@ -36,6 +36,9 @@ function! cavim#toml#tell(bnr) abort
   let l:dir = s:project_dir(l:path)
   if !has_key(s:told, l:dir)
     let s:told[l:dir] = 1
+    " Not below the line of the :edit, when that command is still running: two lines
+    " ask for "Press ENTER".
+    redraw
     call cavim#ui#result('no lazyverilog.toml: :cvprojectnew writes one; no filelist is read for ' . fnamemodify(l:path, ':t')
           \ . s:found(l:dir))
   endif

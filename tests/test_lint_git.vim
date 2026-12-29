@@ -54,6 +54,19 @@ if s:real
   call TEqual(map(getqflist(), 'v:val.lnum'), [2,3,1], 'staged and unstaged adjacent lines')
   call s:git('add m_top.sv "new block.sv"')
   call s:git('-c user.name=Test -c user.email=test@example.invalid -c commit.gpgsign=false commit -qm next')
+  " With csh as the login shell, as at many EDA sites.
+  let s:csh = filter(['/bin/tcsh', '/bin/csh'], 'executable(v:val)')
+  if empty(s:csh)
+    call TNote('csh SKIPPED (no csh)')
+  else
+    call writefile(['module new_block(input logic bad_name2);', 'endmodule'], s:dir . '/new block.sv')
+    let s:saved = [&shell, &shellredir, &shellpipe]
+    let [&shell, &shellredir, &shellpipe] = [s:csh[0], '>&', '|& tee']
+    LintChanged lines naming
+    let [&shell, &shellredir, &shellpipe] = s:saved
+    call TEqual(map(getqflist(), 'v:val.lnum'), [1], 'csh: the changed line')
+    call s:git('checkout -q -- "new block.sv"')
+  endif
   LintChanged
   call TEqual(getqflist(), [], 'clean tree')
   LintReport

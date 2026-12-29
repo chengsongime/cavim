@@ -49,7 +49,7 @@ python3 -I scripts/el7/fetch-devel-rpms.py build/rpms
 . scripts/el7/pins.sh && curl -fL -o build/vim.tar.gz "$VIM_URL"
 ```
 
-第二步在 CentOS 7 上编译。把 `build/rpms`、`build/vim.tar.gz`、`build-vim.sh` 和 `pins.sh` 拷过去，两个脚本放在同一个目录。要有 gcc、make、pkg-config、cpio、perl 和系统自带的 gtk2、X11、ncurses 运行库，不需要 root：
+第二步在 CentOS 7 上编译。把 `build/rpms`、`build/vim.tar.gz`、`build-vim.sh`、`pins.sh` 和补丁目录 `vim-patches` 拷过去，后三样放在同一个目录。要有 gcc、make、patch、pkg-config、cpio、perl 和系统自带的 gtk2、X11、ncurses 运行库，不需要 root：
 
 ```sh
 ./build-vim.sh rpms vim.tar.gz vim-el7      # 参数：RPM 目录、源码包、输出目录
@@ -85,7 +85,7 @@ CV_SERVER_JOBS=6 ./scripts/el7/build-server.sh ../LazyVerilog [输出目录]
 ```sh
 ./install.sh
 cavim-doctor                 # 新开一个终端再运行
-xvfb-run -a cavim-selftest   # 有 xvfb-run 时，gvim 的测试也会跑
+xvfb-run -a cavim-selftest --eda   # 有 xvfb-run 时，gvim 的测试也会跑
 ```
 
 ## 报告问题

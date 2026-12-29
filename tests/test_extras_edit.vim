@@ -53,6 +53,8 @@ bwipeout!
 " so this runs the same on machines without git or svn.
 call TEqual(g:signify_priority, 5, 'signify signs below LSP diagnostics (10 - severity)')
 call TEqual(g:signify_skip.vcs.allow, ['git', 'svn', 'hg', 'perforce'], 'probed VCS list')
+" signify asks git only about a file below a .git.
+call mkdir(s:dir . '/vcs/.git')
 let v:errmsg = ''
 execute 'edit' s:dir . '/vcs/m.sv'
 let s:signs = []

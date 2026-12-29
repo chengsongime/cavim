@@ -18,8 +18,8 @@ call TTrue(!empty(sign_getplaced(s:bnr, {'group': 'LSPDiag'})[0].signs), 'server
 
 " --- options -------------------------------------------------------------
 call TEqual(LspOptionsGet().showDiagWithVirtualText, v:false, 'default: no text after the lines')
-call TEqual(cavim#config().auto_complete, 0, 'default: no menu while typing')
-call TEqual(LspOptionsGet().autoComplete, v:false, 'as yegappan/lsp has it')
+call TEqual(cavim#config().auto_complete, 1, 'default: the menu opens while typing')
+call TEqual(LspOptionsGet().autoComplete, v:true, 'as yegappan/lsp has it')
 call TEqual(cavim#diag_options({'diag_virtual_text': 0}),
       \ {'showDiagWithVirtualText': v:false}, 'diag_virtual_text = 0: no text after the line')
 

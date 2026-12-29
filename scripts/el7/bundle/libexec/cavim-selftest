@@ -1,10 +1,16 @@
 #!/bin/sh
 # Run the plugin's headless test suite with the bundled Vim and server.
-#   cavim-selftest [name-filter]
+#   cavim-selftest [--eda] [name-filter]
+# --eda  also what runs the real VCS, SpyGlass and Verdi: needs their licences, and
+#        minutes where they are slow.
 self=$(readlink -f "$0")
 here=$(cd "$(dirname "$self")/.." && pwd)
 VIM="$here/vim/share/vim"; VIMRUNTIME="$VIM/vim92"; PATH="$here/bin:$PATH"
 export VIM VIMRUNTIME PATH
+if [ "${1:-}" = --eda ]; then shift; else export CAVIM_TEST_NO_EDA=1; fi
+# A desk with a network disk and other users is slower than ours.
+export CV_TEST_TIMEOUT="${CV_TEST_TIMEOUT:-600}"
 plug="$VIM/vimfiles/pack/cavim/start/cavim"
-CV_VIM="$here/vim/bin/vim" CAVIM_LSP="$here/bin/lazyverilog-lsp" \
+# CAVIM_PACKPATH: not the packages in ~/.vim of whoever runs this.
+CAVIM_PACKPATH="$VIM/vimfiles" CV_VIM="$here/vim/bin/vim" CAVIM_LSP="$here/bin/lazyverilog-lsp" \
   exec bash "$plug/scripts/run-tests.sh" "$@"

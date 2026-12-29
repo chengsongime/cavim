@@ -1,6 +1,6 @@
 " EDA integration, tool-independent parts: lazyverilog.toml reading, command
 " construction, and the VCS-log / SpyGlass-report parsers on output in
-" the form of VCS T-2022.06 and SpyGlass T-2022.06-1 (testdata/eda_logs).
+" the form of VCS and SpyGlass (testdata/eda_logs).
 execute 'source' fnameescape(expand('<sfile>:p:h') . '/lib.vim')
 
 " --- lazyverilog.toml -------------------------------------------------------
@@ -57,7 +57,7 @@ endfor
 call cavim#config_set({'eda': {'spyglass_prj': [], 'spyglass_mthresh': 65536}})
 
 " Rule 4 waiver: the bundled awl goes in through eda.spyglass_prj,
-" before current_goal (checked with SpyGlass T-2022.06: 1 message waived).
+" before current_goal (checked with SpyGlass: 1 message waived).
 let s:awl = g:cv_root . '/templates/eda/dly.awl'
 call TEqual(globpath(&rtp, 'templates/eda/dly.awl', 0, 1)[0], s:awl, 'the README expression finds dly.awl on runtimepath')
 call TTrue(index(readfile(s:awl), 'waive -rule {CheckDelayTimescale-ML} -comment {DLY: time unit from vcs -timescale}') >= 0, 'dly.awl waives CheckDelayTimescale-ML')
@@ -78,7 +78,7 @@ call TEqual([s:it[2].lnum, s:it[2].text[: 6]], [12, '[WMIA-L'], 'width mismatch'
 let s:it = cavim#eda#parse_vcs_log(readfile(s:logs . '/vcs_error.log'), '/w')
 call TEqual(map(copy(s:it), '[v:val.type, get(v:val, "filename", ""), v:val.lnum]'),
       \ [['E', '/w/m_leaf.sv', 5]], 'error log: IND error with location')
-" A message without a location (as VCS T-2022.06 writes it).
+" A message without a location (as VCS writes it).
 let s:it = cavim#eda#parse_vcs_log([
       \ "Warning-[PMFO] Potential misusage of '-f/-F' option",
       \ "  Potential misusage of '-f/-F' option, which can only be used in non-UUM ",

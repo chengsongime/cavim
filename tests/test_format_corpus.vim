@@ -135,6 +135,18 @@ for [s:mode, s:what] in [['join', 'code joined onto a // comment'],
   call TEqual(readfile(s:src . '/m.sv'), s:sample, s:what . ': source untouched')
 endfor
 
+" ---- several files at once: the counts and the order of the report -----------------
+let s:files = {}
+for s:i in range(30)
+  let s:files[printf('d%d/f%02d.sv', s:i % 3, s:i)] = s:i % 5 == 0 ? s:sample : ['module n;', 'endmodule']
+endfor
+let $CV_FORMAT_JOBS = 7
+let [s:rc, s:out, s:rep] = s:run(s:tree(s:files), s:base . '/w-many', 'merge')
+let $CV_FORMAT_JOBS = ''
+call TEqual(s:rc, 1, 'many files: exit 1')
+call TMatch(s:out, 'files: 30   changed by format: 6 \_.*tokens changed: *6\n', 'many files: all are counted')
+call TEqual(map(copy(s:rep), 'matchstr(v:val, "^TOKENS   \\zs[^:]*")'), sort(filter(keys(s:files), 's:files[v:val] is s:sample')), 'many files: reported in order')
+
 " ---- second run fails ------------------------------------------------------------
 let s:src = s:tree({'m.sv': s:sample})
 let [s:rc, s:out, s:rep] = s:run(s:src, s:base . '/w-second', 'second')

@@ -26,7 +26,7 @@ call TEqual(s:run(s:logs . '/no_license.log', s:logs . '/no_license.stdout', 255
 let s:why = 'VCS got no license (exit 255): Cannot connect to the license server.'
 call TEqual(s:shown()[0], 'stdout.log|20 error| ' . s:why, 'the reason comes first and can be read')
 call TMatch(join(s:shown(), "\n"), 'Make sure that your SNPSLMD_LICENSE_FILE', 'with what VCS advises')
-call TFalse(join(s:shown(), "\n") =~# 'Copyright\|CPU time', 'without the banner')
+call TFalse(join(s:shown(), "\n") =~# 'sample for the tests\|not the log of a tool\|CPU time', 'without the banner')
 cclose
 call setqflist([], 'f')
 VcsLog

@@ -1,8 +1,8 @@
 " Real VCS and SpyGlass runs on testdata/eda_proj (skipped where the tools
-" are not installed; cavim-selftest runs it, too).
+" are not installed; cavim-selftest --eda runs it, too).
 execute 'source' fnameescape(expand('<sfile>:p:h') . '/lib.vim')
 
-if !executable('vcs') || !executable('spyglass')
+if !TTool('vcs') || !TTool('spyglass')
   call TNote('vcs/spyglass not in PATH')
   call TDone('test_eda_tools SKIPPED')
 endif

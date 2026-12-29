@@ -1,11 +1,11 @@
-" What is shown of VCS, SpyGlass and Verdi (written against the 2022 tools):
+" What is shown of VCS, SpyGlass and Verdi:
 "  -  VCS quickfix lines keep the code, title and key sentence; the full
 "     message shows in a popup above the quickfix window and with :CvEdaDetail.
 "  -  SpyGlass leaves Info out of quickfix by default and still counts it.
 "  -  Verdi's editor command raises gvim after opening the file.
 execute 'source' fnameescape(expand('<sfile>:p:h') . '/lib.vim')
 
-let s:logs = TTestdata('eda_logs_vcs2022')
+let s:logs = TTestdata('eda_logs_kinds')
 function! s:texts(log) abort
   return map(cavim#eda#parse_vcs_log(readfile(s:logs . '/' . a:log), '/w'), 'v:val.text')
 endfunction

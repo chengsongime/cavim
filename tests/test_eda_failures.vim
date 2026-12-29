@@ -12,7 +12,7 @@ call TEqual(map(copy(s:it), 'v:val.type . matchstr(v:val.text, "^\\S*")'), ['I[D
       \ 'E[UndrivenInTerm-ML]', 'E[W110]', 'W[W287a]', 'W[W287b]'], 'message IDs are hexadecimal')
 call TEqual(map(cavim#eda#parse_moresimple(readfile(s:logs . '/syntax.rpt'), '/w'), 'v:val.type . v:val.lnum'),
       \ ['E2', 'E4'], 'fatal messages are errors')
-" Every severity: the group and the columns as SpyGlass T-2022.06 lays them out.
+" Every severity: the group and the columns as SpyGlass lays them out.
 let s:head = 'ID       Rule       Alias      Severity            File    Line    Wt      Message'
 let s:row = '[%X]      RULE_1                %-20sa.sv    3       1000    text'
 let s:names = ['Fatal', 'Error', 'Syntax', 'SynthesisError', 'ElaborationError', 'InternalError', 'SyntaxWarning', 'SynthesisWarning', 'Warning', 'Info']

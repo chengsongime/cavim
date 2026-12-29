@@ -45,7 +45,7 @@ call TTrue(getbufvar(bufnr(s:left), '&modified') && getbufvar(bufnr(s:right), '&
 " Simulate exactly what the buffers contain without saving the active file.
 if executable('iverilog') && executable('vvp')
   let s:sim = 'iverilog -g2012 -s TB -o sim.out -f design.f tb.sv && vvp -n sim.out'
-elseif executable('vcs')
+elseif TTool('vcs')
   let s:sim = 'vcs -full64 -sverilog -top TB -f design.f tb.sv -o simv > vcs.log 2>&1 && ./simv'
 else
   let s:sim = ''

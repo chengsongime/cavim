@@ -30,7 +30,7 @@ endfunction
 call s:start('-c', 'set shortmess-=I')
 call TTrue(s:until(':cv lists all commands'), 'the hint')
 call TMatch(term_getline(s:term, 30), '^\[Cavim\] :cv lists all commands, :help cavim', 'on the last line')
-call TMatch(s:screen(), 'version \d\+\.\d\+', 'the intro stays')
+call TTrue(s:until('version \d\+\.\d\+'), 'the intro stays')
 call TTrue(s:screen() !~# 'Press ENTER', 'no key to press')
 call s:quit()
 call s:start('-c', 'set shortmess-=I', 'm.sv')
@@ -73,7 +73,7 @@ if empty(s:gvim) || !executable('xvfb-run')
 else
   let s:out = s:dir . '/menus'
   call system('timeout 60 xvfb-run -a ' . shellescape(s:gvim) . ' -g -f -Nu ' . shellescape(g:cv_root . '/tests/minimal.vim')
-        \ . ' -i NONE --cmd "set guioptions-=M" -c ' . shellescape('call writefile(split(execute("silent! nmenu Lsp") . execute("silent! nmenu PopUp"), "\n"), ' . string(s:out) . ')')
+        \ . ' -U NONE -i NONE --cmd "set guioptions-=M" -c ' . shellescape('call writefile(split(execute("silent! nmenu Lsp") . execute("silent! nmenu PopUp"), "\n"), ' . string(s:out) . ')')
         \ . ' -c "qa!" </dev/null')
   let s:menu = filereadable(s:out) ? join(readfile(s:out), "\n") : ''
   call TMatch(s:menu, 'LspGotoDefinition', 'the Lsp menu is there')

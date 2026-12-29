@@ -104,7 +104,7 @@ Cavim 是 [LazyVerilog](https://github.com/lazyverilog/LazyVerilog) 语言服务
 
 | 功能 | 命令或按键 | 说明 |
 |---|---|---|
-| 补全、悬停、签名帮助 | `Ctrl-Space`、`K`、输入时 | 模块、端口、信号、宏、系统任务 |
+| 补全、悬停、签名帮助 | 输入时、`Ctrl-Space`、`K` | 模块、端口、信号、宏、系统任务 |
 | 跳转、引用、重命名 | `gd`、`gr`、`<leader>rn` | 重命名覆盖整个工程，包括没有打开的文件 |
 | 例化模块 | `:cvinst` | 按端口表填好全部端口 |
 | 自动生成 | `:cvautowire`、`:cvaction` | AutoWire、AutoInst、AutoArg、AutoFunc、AutoFF |
@@ -154,7 +154,7 @@ source ~/.cshrc; rehash    # 只在当前终端需要；bash：source ~/.bashrc
 cavim your_design.sv       # 打开 gvim
 ```
 
-默认装到 `~/.local/cavim`，命令链接放在 `~/bin`，不改动系统自带的 Vim。`~/bin` 会写进 `~/.bashrc`、`~/.cshrc` 的 PATH（一段带标记的内容，卸载时删除；`--no-path` 不写）。`cavim-doctor` 检查安装是否正常，`cavim-selftest` 跑完整的功能测试，约 2 分钟。
+默认装到 `~/.local/cavim`，命令链接放在 `~/bin`，不改动系统自带的 Vim。`~/bin` 会写进 `~/.bashrc`、`~/.cshrc` 的 PATH（一段带标记的内容，卸载时删除；`--no-path` 不写）。`cavim-doctor` 检查安装是否正常，`cavim-selftest` 跑完整的功能测试，约 2 分钟；加 `--eda` 时连真实的 VCS、SpyGlass、Verdi 一起测。
 
 ### 从源码安装（Debian / Ubuntu，Vim 9.0 以上）
 

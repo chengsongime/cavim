@@ -34,9 +34,9 @@ call TEqual([s:p.filelist_flag, s:p.run_dir, cavim#eda#cwd(s:p)], ['-f', s:dir .
 let s:files = sort(map(keys(cavim#eda#project_files(s:p).files), 'v:val[len(s:dir) + 1 :]'))
 call TEqual(s:files, ['lazyverilog.toml', 'rtl/config.h', 'rtl/top.v', 'sim/cfg/flist/rtl.f', 'sim/cfg/flist/sim.f', 'sim/tb/tb.v'],
       \ 'files the unsaved-changes check knows; none from the comment')
-if executable('vcs')
+if TTool('vcs')
   Vcs
-  call TEqual(cavim#eda#wait('VCS', 90000), 0, 'VCS compiles it from there')
+  call TEqual(cavim#eda#wait('VCS', 300000), 0, 'VCS compiles it from there')
   call TMatch(system('cd ' . shellescape(s:dir . '/sim/work') . ' && ' . shellescape(s:p.workdir . '/vcs/simv')), 'RUN_DIR y=ff', 'and it simulates')
 else
   call TNote('real VCS SKIPPED (no vcs)')

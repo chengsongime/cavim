@@ -47,7 +47,8 @@ endfor
 " What EDA tools print at the head of their logs.  (Put together here: this file
 " is in the public source tree, which is checked as well.)
 for s:text in ['confidential and PROPRIETARY to ' . 'Synopsys, Inc.', 'https://solvnetplus.' . 'synopsys.com/x',
-      \ 'All other use, ' . 'reproduction, or']
+      \ 'All other use, ' . 'reproduction, or', 'Chronologic ' . 'VCS (TM)', 'Version T-' . '2022.06_Full64 -- Fri',
+      \ 'tested with T-' . '2022.06-SP1.']
   call writefile([s:text], s:d . '/b/left.txt')
   let [s:rc, s:out] = s:run('--check ' . s:b)
   call TEqual(s:rc, 1, s:text . ': stops')

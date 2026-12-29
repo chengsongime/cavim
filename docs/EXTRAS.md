@@ -91,7 +91,7 @@ Cavim 的缓冲区映射互为前缀（否则 Vim 要等 `timeoutlen`）。
    正文用 `\t` 缩进，vsnip 按缓冲区的 `expandtab`/`shiftwidth` 展开；写法与格式化器输出一致，
    展开后 `:cvformat` 不改动（`test_snippets`）。
    个人模板放 `~/.vsnip/verilog.json` / `systemverilog.json`（VSCode 片段格式），优先于随包的。
-   每条随包模板都由测试展开后交给服务端检查，无语法错误；也用 VCS 2022 编译运行过。
+   每条随包模板都由测试展开后交给服务端检查，无语法错误；也用 VCS 编译运行过。
 3. **新建文件模板** `templates/`：新建空的 `.sv/.v` 时填 RTL 模板，`.svh/.vh` 填头文件模板；
    `:cvnew {rtl|top|tb|pkg|if}` 选其他种类（见 `docs/MANUAL.md`）。`extras.new_file_template`
    设为 0 关闭，设为目录路径则用该目录下的同名模板；作者默认 `$USER`，`extras.author` 可改。
@@ -132,6 +132,9 @@ Cavim 的缓冲区映射互为前缀（否则 Vim 要等 `timeoutlen`）。
 | vim-signify | sign 优先级 10 高于 LSP 错误（9），同一行改动标记盖住错误标记 | `g:signify_priority = 5` |
 | vim-signify | 大改动文件（3 万行改动）Vim 卡 70 秒，且在 CursorHold 等事件上反复触发 | 超过 `extras.signify_max_bytes`（2 MB）的文件跳过 |
 | vim-signify | 每个缓冲区为每种已安装 VCS 起一个探测进程（含 cvs、rcs…） | 只探测 git/svn/hg/perforce |
+| vim-signify | 每打开一个文件就把 git、svn、hg、p4 各跑一次（`p4 info` 要连服务器）；光标每停 0.3 秒再跑一次 diff，没改动也跑 | 补丁 `vim-signify/0002`：只跑文件上层有 `.git` / `.svn` / `.hg` 的，p4 要有 `P4PORT` 等环境变量或 `~/.p4enviro`；停下时只在文本改过后才跑 |
+| vim-signify | 两种工具都试过的文件，后结束的那个不减计数，打开约 50 个文件后新文件不再有标记 | 补丁 `vim-signify/0002` |
+| vim-vsnip | 第一次补全约 700 次文件访问（对不存在的文件也 `resolve()`），装在网络盘上时停约半秒 | 补丁 `vim-vsnip/0002`：先看文件在不在 |
 | vim-mark | 默认映射带 `<unique>`，用户已映射 `<Leader>n` 或 `*` 时启动报 E227 | 关掉默认映射，由我们按需设置 |
 | vim-mark | `<Leader>r`、`<Leader>gm` 让 `<Leader>rn/rt/rw` 和 `<Leader>g` 超时等待 | 改为 `<Leader>R`，`<Leader>gm` 不映射 |
 | vim-mark | `<Plug>MarkSearchUsedGroupPrev` 报 E488（行尾多余 `:`） | 补丁 `vim-mark/0001` |

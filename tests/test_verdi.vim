@@ -3,7 +3,7 @@
 " and Verdi's external editor sends files back to this Vim server.
 execute 'source' fnameescape(expand('<sfile>:p:h') . '/lib.vim')
 
-if !executable('verdi') || empty($DISPLAY) || !has('clientserver')
+if !TTool('verdi') || empty($DISPLAY) || !has('clientserver')
   call TNote('needs verdi, $DISPLAY and +clientserver')
   call TDone('test_verdi SKIPPED')
 endif

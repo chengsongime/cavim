@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Verdict of the speed gate (compare.sh): compare.py LIMITS DIR OLD NEW
+"""Verdict of the speed gate (compare.sh): compare.py [--certain] LIMITS DIR OLD NEW
 
 DIR has PROJECT.old.N, PROJECT.new.N (compare.vim) and PROJECT.typing.N.json
 (latency.py) of the runs N.  Fails when an action took more than twice the time
@@ -8,10 +8,15 @@ limit in two runs of the new bundle, or finds nothing in two pairs where the old
 one found something (a fast failure is no success); when the server's median peak is above 1.2
 times the old one or above its limit; when typing is over its limit in two runs.
 The last line is the result.
+
+--certain, after two of three pairs: ends with 0 only when a third could not make it
+fail, whatever it brings.  Every finding needs two runs, so there may be none in
+either; the median of three numbers is not above the higher of two of them.
 """
 import collections, glob, json, os, re, statistics, sys
 
-limits_file, where, old, new = sys.argv[1:]
+certain = sys.argv[1] == "--certain"
+limits_file, where, old, new = sys.argv[1 + certain:]
 limits, peaks, typing = [], {}, 0.0
 for line in open(limits_file):
     f = line.split()
@@ -52,7 +57,7 @@ for project in sorted({os.path.basename(f).split(".")[0] for f in glob.glob(wher
     if not runs["new"] or len(runs["old"]) != len(runs["new"]):
         fail.append("%s: %d old and %d new runs" % (project, len(runs["old"]), len(runs["new"])))
         continue
-    need = min(2, len(runs["new"]))
+    need = 1 if certain else min(2, len(runs["new"]))
     names = list(collections.OrderedDict.fromkeys(n for r in runs["new"] + runs["old"] for n in r if n != "server peak MB"))
     print("\n%s, ms (median of its rounds); old = %s, new = %s" % (project, old, new))
     width = 9 * len(runs["old"])
@@ -69,7 +74,7 @@ for project in sorted({os.path.basename(f).split(".")[0] for f in glob.glob(wher
             notes.append("slower than 2 x old + 50 ms")
         if limit and sum(b is not None and b > limit for b in w) >= need:
             notes.append("over %.0f ms" % limit)
-        elif all(a is None for a in o) and any(b is None for b in w):
+        elif not notes and (certain or all(a is None for a in o)) and any(b is None for b in w):
             notes.append("does not come to its end")
         info = [r[n][1] for k in ("old", "new") for r in runs[k] if ok(r, n)]
         extra = "" if len(set(info)) < 2 or n.startswith("start") else "  answers: " + ", ".join(sorted(set(info)))[:90]
@@ -80,7 +85,7 @@ for project in sorted({os.path.basename(f).split(".")[0] for f in glob.glob(wher
     if None in o + w:
         note.append("not measured in every run")
     else:
-        a, b = statistics.median(o), statistics.median(w)
+        a, b = (min(o), max(w)) if certain else (statistics.median(o), statistics.median(w))
         if b > 1.2 * a:
             note.append("%.0f MB, more than 1.2 x %.0f MB" % (b, a))
         if limit and b > limit:

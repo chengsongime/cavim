@@ -37,6 +37,7 @@
 #                     a file the command accepts before and rejects after is
 #                     reported as PARSE (e.g. "verilator --lint-only -Wno-fatal"
 #                     or "iverilog -g2012 -tnull" for self-contained files)
+#   CV_FORMAT_JOBS    files at once (default: half of the processors, at most 8)
 #
 # Exit status: 0 all checks passed, 1 a check failed, 2 usage or setup error
 # (nothing formatted).
@@ -111,65 +112,83 @@ tokens() {
   perl -0777 -ne '
     my @ops = qw(<<<= >>>= === !== ==? !=? <-> |-> |=> <<< >>> <<= >>= <= >= == != && || ** ++ -- :: += -= *= /= %= &= |= ^= -> => ## +: -: ~& ~| ~^ ^~ .*);
     my $op = join "|", map { quotemeta } sort { length($b) <=> length($a) } @ops;
-    my $s = $_; my @t;
-    while (length $s) {
-      if    ($s =~ s/^\s+//)                          { }
-      elsif ($s =~ s/^(\/\/[^\n]*)//)                  { my $c = $1; $c =~ s/\s+$//; push @t, "C $c"; }
-      elsif ($s =~ s/^(\/\*.*?\*\/)//s)               { my $c = $1; $c =~ s/\s+/ /g; push @t, "B $c"; }
-      elsif ($s =~ s/^(`define\b(?:[^\n\\]|\\.)*)//s) { my $c = $1; $c =~ s/\\\n/ /g; $c =~ s/\s+/ /g; $c =~ s/ $//; push @t, "D $c"; }
-      elsif ($s =~ s/^("(?:[^"\\\n]|\\.)*")//)         { push @t, "S $1"; }
-      elsif ($s =~ s/^(\\\S+)//)                       { push @t, "E $1"; }
+    my @t; my $n = length;
+    # With \G and /gc: cutting the text off at the front copies the rest of it for
+    # each token, a quarter of an hour for a generated file of some megabytes.
+    pos = 0;
+    while (pos() < $n) {
+      if    (/\G\s+/gc)                             { }
+      elsif (/\G(\/\/[^\n]*)/gc)                    { my $c = $1; $c =~ s/\s+$//; push @t, "C $c"; }
+      elsif (/\G(\/\*.*?\*\/)/gcs)                  { my $c = $1; $c =~ s/\s+/ /g; push @t, "B $c"; }
+      elsif (/\G(`define\b(?:[^\n\\]|\\.)*)/gcs)    { my $c = $1; $c =~ s/\\\n/ /g; $c =~ s/\s+/ /g; $c =~ s/ $//; push @t, "D $c"; }
+      elsif (/\G("(?:[^"\\\n]|\\.)*")/gc)           { push @t, "S $1"; }
+      elsif (/\G(\\\S+)/gc)                         { push @t, "E $1"; }
       # A based literal may have a blank before its digits: 6\x27h 0 is 6\x27h0.
-      elsif ($s =~ s/^(\x27[sS]?[bodhBODH])\s*([0-9A-Fa-fxXzZ_?]+)//) { push @t, "$1$2"; }
-      elsif ($s =~ s/^([`\$]?[A-Za-z0-9_\$]+)//)        { push @t, $1; }
-      elsif ($s =~ s/^($op)//)                         { push @t, $1; }
-      else  { $s =~ s/^(.)//s; push @t, $1; }
+      elsif (/\G(\x27[sS]?[bodhBODH])\s*([0-9A-Fa-fxXzZ_?]+)/gc) { push @t, "$1$2"; }
+      elsif (/\G([`\$]?[A-Za-z0-9_\$]+)/gc)         { push @t, $1; }
+      elsif (/\G($op)/gc)                           { push @t, $1; }
+      elsif (/\G(.)/gcs)                            { push @t, $1; }
     }
     print "$_\n" for @t;' "$1"
 }
 
 report="$WORK/report.txt"
-: > "$report"
-n=0; changed=0; bad_content=0; bad_tokens=0; bad_idem=0; bad_err=0; bad_parse=0; long_new=0
 start=$(date +%s)
-while IFS= read -r -d '' rel; do
-  n=$((n + 1))
-  o="$ORIG/$rel"; f="$OUT/$rel"
-  if ! "$FMT" -i "$f" >/dev/null 2>"$TMP/err.txt" || { [ ! -s "$f" ] && [ -s "$o" ]; }; then
-    bad_err=$((bad_err + 1)); echo "ERROR    $rel: $(head -c 200 "$TMP/err.txt" | tr '\n' ' ')" >> "$report"
-    cp -- "$o" "$f"; continue
-  fi
-  cmp -s "$o" "$f" || changed=$((changed + 1))
-  if [ "$(strip "$o")" != "$(strip "$f")" ]; then
-    bad_content=$((bad_content + 1)); echo "CONTENT  $rel" >> "$report"
-  fi
-  tokens "$o" > "$TMP/t1"; tokens "$f" > "$TMP/t2"
-  if ! cmp -s "$TMP/t1" "$TMP/t2"; then
-    bad_tokens=$((bad_tokens + 1))
-    echo "TOKENS   $rel: $(diff "$TMP/t1" "$TMP/t2" | grep '^[<>]' | head -2 | tr '\n' ' ')" >> "$report"
-  fi
-  # Second run on a copy next to the file (same directory: same config).
-  second="$f.cv2.${rel##*.}"
-  cp -- "$f" "$second"
-  if ! "$FMT" -i "$second" >/dev/null 2>"$TMP/err.txt" || { [ ! -s "$second" ] && [ -s "$f" ]; }; then
-    bad_err=$((bad_err + 1)); echo "ERROR    $rel (second run): $(head -c 200 "$TMP/err.txt" | tr '\n' ' ')" >> "$report"
-  elif ! cmp -s "$f" "$second"; then
-    bad_idem=$((bad_idem + 1)); echo "IDEM     $rel" >> "$report"
-  fi
-  mv -f -- "$second" "$TMP/second"
-  if [ -n "${CV_CORPUS_PARSE:-}" ] && ! cmp -s "$o" "$f"; then
-    if $CV_CORPUS_PARSE "$o" >/dev/null 2>&1 && ! $CV_CORPUS_PARSE "$f" >"$TMP/parse.txt" 2>&1; then
-      bad_parse=$((bad_parse + 1)); echo "PARSE    $rel: $(head -c 200 "$TMP/parse.txt" | tr '\n' ' ')" >> "$report"
+# One batch of files: findings to report.PID, a line of counts for each file to
+# count.PID (changed content tokens idem error parse long).
+check_files() {
+  local rel o f second omax k c T="$TMP/w.$$"
+  mkdir -p "$T"
+  for rel; do
+    c=(0 0 0 0 0 0 0)
+    o="$ORIG/$rel"; f="$OUT/$rel"
+    if ! "$FMT" -i "$f" >/dev/null 2>"$T/err.txt" || { [ ! -s "$f" ] && [ -s "$o" ]; }; then
+      echo "ERROR    $rel: $(head -c 200 "$T/err.txt" | tr '\n' ' ')" >> "$TMP/report.$$"
+      cp -- "$o" "$f"; echo "0 0 0 0 1 0 0" >> "$TMP/count.$$"; continue
     fi
-  fi
-  omax=$(awk '{ if (length($0) > m) m = length($0) } END { print m + 0 }' "$o")
-  if [ "$omax" -le "$LIMIT" ]; then
-    k=$(awk -v L="$LIMIT" 'length($0) > L' "$f" | wc -l)
-    if [ "$k" -gt 0 ]; then
-      long_new=$((long_new + 1)); echo "LONG     $rel: $k line(s) > $LIMIT" >> "$report"
+    cmp -s "$o" "$f" || c[0]=1
+    if [ "$(strip "$o")" != "$(strip "$f")" ]; then
+      c[1]=1; echo "CONTENT  $rel" >> "$TMP/report.$$"
     fi
-  fi
-done < <(list_sources "$ORIG")
+    tokens "$o" > "$T/t1"; tokens "$f" > "$T/t2"
+    if ! cmp -s "$T/t1" "$T/t2"; then
+      c[2]=1
+      echo "TOKENS   $rel: $(diff "$T/t1" "$T/t2" | grep '^[<>]' | head -2 | tr '\n' ' ')" >> "$TMP/report.$$"
+    fi
+    # Second run on a copy next to the file (same directory: same config).
+    second="$f.cv2.${rel##*.}"
+    cp -- "$f" "$second"
+    if ! "$FMT" -i "$second" >/dev/null 2>"$T/err.txt" || { [ ! -s "$second" ] && [ -s "$f" ]; }; then
+      c[4]=1; echo "ERROR    $rel (second run): $(head -c 200 "$T/err.txt" | tr '\n' ' ')" >> "$TMP/report.$$"
+    elif ! cmp -s "$f" "$second"; then
+      c[3]=1; echo "IDEM     $rel" >> "$TMP/report.$$"
+    fi
+    mv -f -- "$second" "$T/second"
+    if [ -n "${CV_CORPUS_PARSE:-}" ] && ! cmp -s "$o" "$f"; then
+      if $CV_CORPUS_PARSE "$o" >/dev/null 2>&1 && ! $CV_CORPUS_PARSE "$f" >"$T/parse.txt" 2>&1; then
+        c[5]=1; echo "PARSE    $rel: $(head -c 200 "$T/parse.txt" | tr '\n' ' ')" >> "$TMP/report.$$"
+      fi
+    fi
+    omax=$(awk '{ if (length($0) > m) m = length($0) } END { print m + 0 }' "$o")
+    if [ "$omax" -le "$LIMIT" ]; then
+      k=$(awk -v L="$LIMIT" 'length($0) > L' "$f" | wc -l)
+      if [ "$k" -gt 0 ]; then
+        c[6]=1; echo "LONG     $rel: $k line(s) > $LIMIT" >> "$TMP/report.$$"
+      fi
+    fi
+    echo "${c[*]}" >> "$TMP/count.$$"
+  done
+}
+export -f check_files strip tokens
+export ORIG OUT TMP FMT LIMIT
+jobs=${CV_FORMAT_JOBS:-$(( ($(nproc) + 1) / 2 ))}
+[ "$jobs" -le 8 ] || [ -n "${CV_FORMAT_JOBS:-}" ] || jobs=8
+: > "$TMP/report.0"; : > "$TMP/count.0"
+list_sources "$ORIG" | xargs -0 -r -n 4 -P "$jobs" bash -uo pipefail -c 'check_files "$@"' _
+cat "$TMP"/report.* | LC_ALL=C sort -s -k2,2 > "$report"
+# A file that no worker finished is missing in n: not passed (below).
+read -r n changed bad_content bad_tokens bad_idem bad_err bad_parse long_new < <(cat "$TMP"/count.* \
+  | awk '{ for (i = 1; i <= 7; i++) s[i] += $i } END { printf "%d", NR; for (i = 1; i <= 7; i++) printf " %d", s[i]; print "" }')
 secs=$(( $(date +%s) - start ))
 
 src_ok=1

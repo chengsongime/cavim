@@ -293,8 +293,9 @@ function! cavim#lintdelta#compare(old, current) abort
 endfunction
 
 " No git -C (EL7). The command is fixed, paths are literal and shell-quoted.
+" It is one for sh; the user's shell may be csh.
 function! s:git(root, args) abort
-  let l:result = system('cd ' . shellescape(a:root) . ' && LC_ALL=C GIT_LITERAL_PATHSPECS=1 git ' . a:args)
+  let l:result = system('/bin/sh -c ' . shellescape('cd ' . shellescape(a:root) . ' && LC_ALL=C GIT_LITERAL_PATHSPECS=1 git ' . a:args))
   if v:shell_error
     throw 'Lint: Git failed: ' . trim(l:result)
   endif

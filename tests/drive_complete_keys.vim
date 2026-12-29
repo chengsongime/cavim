@@ -7,6 +7,7 @@
 "           have read its file yet: the last character is typed again then.
 "   asked   as menu, but it is asked for again with <C-x><C-o>
 "   space   as asked, with <C-Space>
+"   has X   as menu, with the entry X
 "   shut    it is closed, and still is after the server has answered all that
 "           was asked until then
 "   inst    an instance name is in the text
@@ -25,11 +26,12 @@ let s:asked = 0
 let s:waited = 0
 
 function! s:reached() abort
-  if index(['menu', 'asked', 'space'], s:want) >= 0
-    if pumvisible() && !empty(filter(complete_info(['items']).items, 'v:val.word ==# "FIFO"'))
+  if index(['menu', 'asked', 'space'], s:want) >= 0 || s:want =~# '^has '
+    let l:word = s:want =~# '^has ' ? s:want[4:] : 'FIFO'
+    if pumvisible() && !empty(filter(complete_info(['items']).items, 'v:val.word ==# l:word'))
       return 1
     elseif s:waited % 1000 == 0
-      call feedkeys(s:want ==# 'menu' ? "\<BS>" . matchstr(getline('.'), '.$')
+      call feedkeys(s:want ==# 'menu' || s:want =~# '^has ' ? "\<BS>" . matchstr(getline('.'), '.$')
             \ : s:want ==# 'space' ? "\<C-@>" : "\<C-x>\<C-o>", 't')
     endif
     return 0

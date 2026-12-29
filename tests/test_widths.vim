@@ -79,7 +79,7 @@ call writefile(s:rtl, s:dir . '/connected.sv')
 let s:src = ' tb.sv connected.sv fifo.sv sink.sv'
 if executable('iverilog') && executable('vvp')
   let s:cmd = 'iverilog -g2012 -s tb -o sim.out' . s:src . ' && vvp -n sim.out'
-elseif executable('vcs')
+elseif TTool('vcs')
   let s:cmd = 'vcs -full64 -sverilog -top tb -o simv' . s:src . ' > vcs.log 2>&1 && ./simv'
 endif
 if exists('s:cmd')

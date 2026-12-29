@@ -82,7 +82,7 @@ function! s:drive(case) abort
     let l:fifo = tempname()
     call system('mkfifo ' . shellescape(l:fifo))
     call system(printf('TERM=xterm timeout 70 script -qec %s /dev/null <>%s >/dev/null 2>&1',
-          \ shellescape(printf('%s --cmd "let g:cv_test_cfg = {''auto_complete'': 1}" -Nu %s -i NONE -S %s', v:progpath,
+          \ shellescape(printf('%s -Nu %s -i NONE -S %s', v:progpath,
           \ g:cv_root . '/tests/minimal.vim', g:cv_root . '/tests/drive_complete.vim')),
           \ shellescape(l:fifo)))
   finally

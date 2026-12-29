@@ -31,7 +31,7 @@ function! cavim#defaults() abort
         \ 'lowercase_commands': 1,
         \ 'clock_domains': {},
         \ 'backspace_key': 1,
-        \ 'auto_complete': 0,
+        \ 'auto_complete': 1,
         \ 'comment_continue': 0,
         \ 'inst_complete': 1,
         \ 'inst_name': 'U_{MODULE}',

@@ -8,6 +8,8 @@
 # Environment:
 #   CV_TEST_JOBS            tests at once (default: half the CPUs, at most 12;
 #                           1 = one after the other)
+#   CV_TEST_TIMEOUT         seconds that one test may take (default: 120)
+#   CAVIM_TEST_NO_EDA       not empty: the real VCS, SpyGlass and Verdi are not run
 #   CV_VIM                  vim executable to test with (default: vim)
 #   CAVIM_LSP         lazyverilog-lsp executable (default: from PATH)
 #   CAVIM_PACKPATH    extra packpath holding pack/*/opt/lsp
@@ -42,6 +44,11 @@ export CAVIM_TEST_SCRATCH="${CAVIM_TEST_SCRATCH:-$OUT_DIR/scratch}"
 # Before the tests start: Vim's mkdir(…, 'p') fails when another test creates the
 # same directory at that moment.
 mkdir -p "$CAVIM_TEST_SCRATCH"
+# The tests give system() commands for sh; Vim takes 'shell' from here.
+export SHELL=/bin/bash
+# Settings of the caller that change what the commands of a test print or run.
+unset GREP_OPTIONS CDPATH BASH_ENV ENV
+export CV_TEST_TIMEOUT="${CV_TEST_TIMEOUT:-120}"
 VIM_BIN="${CV_VIM:-vim}"
 jobs="${CV_TEST_JOBS:-$(( $(nproc) / 2 ))}"
 [ -n "${CV_TEST_JOBS:-}" ] || [ "$jobs" -le 12 ] || jobs=12
@@ -71,7 +78,7 @@ run_one() {
   name="$(basename "$t" .vim)"
   result="$OUT_DIR/$name.result"
   : > "$result"
-  CV_TEST_FILE="$t" CAVIM_TEST_RESULT="$result" timeout 120 \
+  CV_TEST_FILE="$t" CAVIM_TEST_RESULT="$result" timeout "$CV_TEST_TIMEOUT" \
     "$VIM_BIN" -Nu "$ROOT/tests/minimal.vim" -c "source $ROOT/tests/run.vim" </dev/null >"$OUT_DIR/$name.out" 2>&1
   rc=$?
   # Stopped before the test could write anything: Vim's own first errors.
@@ -81,7 +88,7 @@ run_one() {
   if [ "$rc" -eq 0 ]; then
     printf '%s\n' "PASS  $name  ($(head -1 "$result"))"
   else
-    printf '%s\n' "FAIL  $name  (rc=$rc)
+    printf '%s\n' "FAIL  $name  ($([ "$rc" -ne 124 ] || echo "stopped after $CV_TEST_TIMEOUT s, ")rc=$rc)
 $(sed -n '1,12p' "$result" | sed 's/^/      /')"
   fi
 }
@@ -101,15 +108,28 @@ fi
 # A test without an .rc file never finished: that is a failure too.
 pass=0
 fail=0
+why=""
 for t in ${tests[@]+"${tests[@]}"}; do
   name="$(basename "$t" .vim)"
   rc=none
   [ -f "$OUT_DIR/$name.rc" ] && read -r rc _ < "$OUT_DIR/$name.rc"
-  if [ "$rc" = 0 ]; then pass=$((pass + 1)); else fail=$((fail + 1)); failed="${failed:-} $name"; fi
+  if [ "$rc" = 0 ]; then pass=$((pass + 1)); else
+    fail=$((fail + 1)); failed="${failed:-} $name"
+    # One short line for each, to be read out or copied by hand.
+    line="$(grep -a -m 1 -E 'FAIL|E[0-9]+:' "$OUT_DIR/$name.result" 2>/dev/null | tr -d '\0' | sed 's/^ *//')"
+    [ "$rc" != 124 ] || line="stopped after $CV_TEST_TIMEOUT s${line:+; $line}"
+    why="$why  ${name#test_}: $(printf '%s' "${line:-rc=$rc}" | cut -c1-150)
+"
+  fi
 done
 echo "-----"
 echo "slowest: $(cat "$OUT_DIR"/*.rc 2>/dev/null | sort -k2,2nr | head -5 | awk '{printf "%s%s %ss", s, $3, $2; s=", "}')"
 echo "time: $((SECONDS - start)) s, $jobs at once; results: $OUT_DIR"
-[ -z "${failed:-}" ] || echo "failed:$failed"
+[ -z "${failed:-}" ] || printf 'failed:%s\n%s' "$failed" "$why"
+if [ -n "${CAVIM_TEST_NO_EDA:-}" ]; then
+  for t in vcs spyglass verdi; do
+    command -v "$t" > /dev/null && { echo "not run: the real VCS, SpyGlass and Verdi (cavim-selftest --eda runs them too)"; break; }
+  done
+fi
 echo "tests passed: $pass, failed: $fail"
 [ "$fail" -eq 0 ]

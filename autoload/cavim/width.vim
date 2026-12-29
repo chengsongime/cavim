@@ -12,16 +12,34 @@ function! cavim#width#query(uri, paths, ...) abort
   return l:out
 endfunction
 
-" [type, bits] as shown: what is written, and what it comes to when that says
-" more than the written text; signed only is worth a word.
+" [type, bits, both of an argument] as shown: what is written, and what it comes
+" to when that says more than the written text; signed only is worth a word.  Of
+" hundreds of ports most have one of a few types: each is worked out once.
+let s:types = {}
 function! s:type(t, ...) abort
-  let l:decl = substitute(a:0 ? a:1 : a:t.type, '\s\+', ' ', 'g')
-  if !a:t.bits
-    return [(a:0 ? l:decl . ' -> ' : '') . '? (unresolved)', '']
+  let l:decl = a:0 ? a:1 : a:t.type
+  let l:key = a:0 . a:t.signed . ' ' . a:t.bits . ' ' . l:decl . "\n\n" . a:t.type
+  if !has_key(s:types, l:key)
+    if len(s:types) > 5000
+      let s:types = {}
+    endif
+    let s:types[l:key] = s:type_of(a:t, l:decl, a:0)
   endif
-  let l:same = substitute(l:decl, '\s\+', '', 'g') ==# substitute(a:t.type, '\s\+', '', 'g')
-  return [l:same ? l:decl : l:decl . ' -> ' . a:t.type,
-        \ printf('%d %s%s', a:t.bits, a:t.bits == 1 ? 'bit' : 'bits', a:t.signed ? ', signed' : '')]
+  return s:types[l:key]
+endfunction
+
+function! s:type_of(t, decl, declared) abort
+  let l:decl = substitute(a:decl, '[ \t\n]\+', ' ', 'g')
+  if !a:t.bits
+    return [(a:declared ? l:decl . ' -> ' : '') . '? (unresolved)', '', '  ? (unresolved)']
+  endif
+  let l:type = substitute(a:t.type, '\n', ' ', 'g')
+  let l:same = substitute(l:decl, '\s\+', '', 'g') ==# substitute(l:type, '\s\+', '', 'g')
+  let l:shown = l:same ? l:decl : l:decl . ' -> ' . l:type
+  let l:bits = printf('%d %s%s', a:t.bits, a:t.bits == 1 ? 'bit' : 'bits', a:t.signed ? ', signed' : '')
+  " The ranges of a slice are in its text; an enum, a struct or no type are news.
+  return [l:shown, l:bits,
+        \ l:bits . (l:shown =~# '^\%(logic\|reg\|bit\)\%( signed\)\=\%(\[[-0-9:]*\]\)\=$' ? '' : '  ' . l:shown)]
 endfunction
 
 function! s:mismatch(src, dst) abort
@@ -31,31 +49,32 @@ endfunction
 
 " The cells of a port: direction, name, type, bits, then those of its argument.
 function! s:port(p) abort
-  let l:cells = [a:p.direction, a:p.name] + s:type(a:p, a:p.decl)
+  let l:cells = [a:p.direction, a:p.name] + s:type(a:p, a:p.decl)[:1]
   if !has_key(a:p, 'actual')
     return l:cells
   endif
   let l:x = a:p.actual
+  let l:cells += ['| ' . (l:x.expr =~# '[\t\n]' ? substitute(l:x.expr, '[\t\n]', ' ', 'g') : l:x.expr)]
   if l:x.implicit
-    return l:cells + ['| ' . l:x.expr, '(implicit net)']
+    return l:cells + ['(implicit net)']
+  endif
+  let l:cells += [s:type(l:x)[2]]
+  if a:p.bits == l:x.bits
+    return l:cells
   endif
   let l:warn = a:p.direction ==# 'output' ? s:mismatch(a:p.bits, l:x.bits) : s:mismatch(l:x.bits, a:p.bits)
-  let [l:type, l:bits] = s:type(l:x)
-  " The ranges of a slice are in its text; an enum, a struct or no type are news.
-  return l:cells + ['| ' . l:x.expr, l:bits . (l:type =~# '^\%(logic\|reg\|bit\)\%( signed\)\=\%(\[[-0-9:]*\]\)\=$' ? '' : '  ' . l:type)]
-        \ + (empty(l:warn) ? [] : [l:warn])
+  return empty(l:warn) ? l:cells : l:cells + [l:warn]
 endfunction
 
 " Rows of cells as lines, the cells of a column below each other.
 function! s:aligned(rows) abort
-  let l:wide = {}
-  for l:row in a:rows
-    for l:i in range(len(l:row))
-      let l:wide[l:i] = max([get(l:wide, l:i, 0), strdisplaywidth(l:row[l:i])])
-    endfor
+  let l:formats = ['']
+  let l:before = ''
+  for l:i in range(max(map(copy(a:rows), 'len(v:val)')))
+    let l:formats += [l:before . '%S']
+    let l:before .= '%-' . max(map(copy(a:rows), 'strdisplaywidth(get(v:val, l:i, ""))')) . 'S  '
   endfor
-  return map(copy(a:rows), {_, row -> trim(join(map(copy(row),
-        \ {i, v -> v . repeat(' ', l:wide[i] - strdisplaywidth(v))}), '  '), ' ', 2)})
+  return map(copy(a:rows), 'trim(call("printf", [l:formats[len(v:val)]] + v:val), " ", 2)')
 endfunction
 
 " Whether the text of module has an instance of that name.
@@ -204,7 +223,7 @@ function! cavim#width#show(path, hover) abort
         call add(l:rows, s:port(l:p))
       endif
     endfor
-    let l:rows = s:aligned(map(l:rows, {_, row -> map(row, {_, v -> substitute(v, '\n', ' ', 'g')})}))
+    let l:rows = s:aligned(l:rows)
     " The port at the cursor above the parameters.
     let l:first = l:above
     let l:lines = l:lines[:0] + (l:first ? l:rows[:0] : []) + l:lines[1:] + l:rows[l:first :]
@@ -262,7 +281,7 @@ function! cavim#width#route(uri, src, output, dst, input) abort
       if l:p.name ==# l:name
         let l:bits_here = l:p.bits
         " Compare the proposed endpoints, not a literal being replaced.
-        call add(l:result.lines, l:path . '.' . l:name . '  ' . trim(join(s:type(l:p), '  ')))
+        call add(l:result.lines, l:path . '.' . l:name . '  ' . trim(join(s:type(l:p)[:1], '  ')))
         call add(l:types, cavim#protocol#type(l:p))
         if !l:p.bits
           call add(l:unresolved, l:path . '.' . l:name . ' ' . l:p.decl)

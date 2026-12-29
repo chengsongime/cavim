@@ -1,8 +1,8 @@
-# VCS T-2022.06 logs, one kind of message each
+# VCS messages, one kind in each file
 
-Shortened stand-ins for the output of
+Samples for
 `vcs -full64 -sverilog +lint=all -top <t>_top <t>_top.sv leaf.sv -l vcs_<t>.log`
-for the files in `src`. Shortened in the same way as `testdata/eda_logs`; do not commit a log
+for the files in `src`. Made in the same way as `testdata/eda_logs`; do not commit a log
 that a tool wrote.
 
 | log | messages |
@@ -15,5 +15,5 @@ that a tool wrote.
 | `vcs_port.log` | Error-[UPIMI-E] (port not in the module) |
 
 Used by `tests/test_eda_detail.vim` (shortened quickfix text).
-The logs of older VCS versions were not available; the parser is
-lenient, but tested with these only.
+Other versions of VCS may write other forms; the parser is lenient, but tested
+with these only.

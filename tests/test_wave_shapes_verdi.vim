@@ -1,7 +1,7 @@
 " The names of test_wave_shapes, in a real FSDB: read the nWave list back.
 execute 'source' fnameescape(expand('<sfile>:p:h') . '/lib.vim')
 set nomore hidden
-if !executable('verdi') || !executable('vcs') || empty($DISPLAY)
+if !TTool('verdi') || !TTool('vcs') || empty($DISPLAY)
   call TNote('needs VCS, Verdi and X')
   call TDone('test_wave_shapes_verdi SKIPPED')
 endif

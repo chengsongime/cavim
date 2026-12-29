@@ -60,7 +60,7 @@ silent write
 let s:src = ' bus_pkg.sv uart_reg_pkg.sv gpio_reg_pkg.sv uart.sv top.sv tb.sv'
 if executable('iverilog') && executable('vvp')
   let s:cmd = 'iverilog -g2012 -s tb -o sim.out' . s:src . ' && vvp -n sim.out'
-elseif executable('vcs')
+elseif TTool('vcs')
   let s:cmd = 'vcs -full64 -sverilog -top tb -o simv' . s:src . ' > vcs.log 2>&1 && ./simv'
 endif
 if exists('s:cmd')

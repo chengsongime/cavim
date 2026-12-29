@@ -11,11 +11,12 @@
 #   sets $VIM / $VIMRUNTIME, so the prefix compiled in does not matter), and
 #   build-info.txt with the hashes of what went in and came out; make-bundle.sh
 #   checks it.
-# pins.sh must be beside this script.
+# pins.sh and vim-patches/ must be beside this script.
 set -euo pipefail
 
 # shellcheck source=pins.sh
 . "$(dirname "${BASH_SOURCE[0]}")/pins.sh"
+PATCHES=$(cd "$(dirname "${BASH_SOURCE[0]}")/vim-patches" && pwd)
 RPM_DIR=$(cd "$1" && pwd)
 TARBALL=$(cd "$(dirname "$2")" && pwd)/$(basename "$2")
 OUT_DIR=$(mkdir -p "$3" && cd "$3" && pwd)
@@ -62,6 +63,9 @@ rm -rf "$WORK/src/vim"
 mkdir -p "$WORK/src/vim"
 tar -xzf "$TARBALL" -C "$WORK/src/vim" --strip-components=1
 cd "$WORK/src/vim"
+for p in "$PATCHES"/*.patch; do
+  patch -p1 --fuzz=0 < "$p" || { echo "$p does not fit $VIM_TAG" >&2; exit 1; }
+done
 CFLAGS="-O2 -std=gnu99 -I$SYS/usr/include" \
 LDFLAGS="-L$SYS/usr/lib64 -Wl,-rpath-link,$SYS/usr/lib64" \
 ./configure \
@@ -79,6 +83,7 @@ LDFLAGS="-L$SYS/usr/lib64 -Wl,-rpath-link,$SYS/usr/lib64" \
   --disable-nls \
   --with-tlib=ncurses \
   --with-compiledby='cavim el7 bundle' \
+  --with-modified-by='Cavim (licenses/vim-patches)' \
   > "$WORK/configure.log" 2>&1 || { tail -40 "$WORK/configure.log"; exit 1; }
 grep -E 'GTK|checking --enable-gui' "$WORK/configure.log" | tail -5
 
@@ -100,6 +105,7 @@ FROM=$WORK perl -pi -e 'BEGIN { $f = $ENV{FROM}; $t = substr("/build" . "/" x le
 "$OUT_DIR/bin/vim" --version | sed -n '1,2p' > "$OUT_DIR/VIM_VERSION"
 {
   echo "vim: $VIM_TAG, $VIM_SHA256"
+  echo "patches: $(vim_patches_id "$PATCHES")"
   echo "rpms: $(cut -d' ' -f1 "$RPM_DIR/SHA256SUMS" | rpms_id)"
   echo "built on: $(cat /etc/redhat-release 2>/dev/null || uname -sr), $(gcc --version | head -1)"
   echo "sha256: $(cd "$OUT_DIR" && sha256sum bin/vim)"

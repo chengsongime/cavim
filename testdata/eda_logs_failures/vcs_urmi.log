@@ -1,8 +1,8 @@
 Command: vcs -full64 -sverilog +lint=all un.sv -l un.log -Mdir=cs1 -o simv1
-                         Chronologic VCS (TM)
-         Version T-2022.06_Full64 -- Tue Dec 22 20:25:30 2026
+                    (A sample for the tests of Cavim.)
+                    (Written in the form that its parser reads;
 
-                    (The notice of the vendor is left out.)
+                    this is not the log of a tool.)
 
 
 

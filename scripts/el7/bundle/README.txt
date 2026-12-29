@@ -59,7 +59,8 @@ install.sh 会把命令目录写进 ~/.bashrc 和 ~/.cshrc（有 ~/.tcshrc 时�
                           比较两个文件：cavim -d 旧 新    只读查看：cavim -R 文件
                           要有图形桌面；ssh 登录的加 -X
     cavim-doctor          自检：Vim、GUI、服务端、你的 ~/.vimrc 启动是否报错
-    cavim-selftest        跑完整功能测试（约 2 分钟）
+    cavim-selftest        跑完整功能测试（约 2 分钟），不启动真实的 VCS/SpyGlass/Verdi
+    cavim-selftest --eda  连同真实的 VCS/SpyGlass/Verdi 一起测（要许可证，时间看工具快慢）
     cavim-fmt             命令行格式化（脚本、Makefile 里用）
     cavim-lint            命令行 lint
     cavim-rtltree         命令行打印模块层次
@@ -91,7 +92,8 @@ install.sh 会把命令目录写进 ~/.bashrc 和 ~/.cshrc（有 ~/.tcshrc 时�
 代码模板：插入模式输入前缀后按 Ctrl-J 展开，Tab / Shift-Tab 在字段间跳：
     ffar ffsr ffen comb fsm cnt sync2 edge genfor ifdef ram tb clkgen fsdb
     （.sv 另有）asrt cov tdenum tdstruct modport uvmobj uvmcomp uvmseq uvmdrv uvmmon uvmtest
-插入模式按 Ctrl-Space（或 Ctrl-X Ctrl-O）弹出补全菜单（想边输边弹：let g:cavim = {'auto_complete': 1}），
+打字时自动弹出补全菜单：↓ 选中后回车，或 Ctrl-Space 选中第一项再回车
+（不想自动弹出：let g:cavim = {'auto_complete': 0}，要用时按 Ctrl-Space），
 其中的 module / always_ff / case / for 等也会展开成完整结构。
 新建空的 .sv/.v/.svh/.vh 文件时自动填文件头和 module 骨架。
 个人模板写在 ~/.vsnip/systemverilog.json（VSCode 片段格式）。

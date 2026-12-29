@@ -12,12 +12,24 @@ let s:g = g:cavim_gui
 let s:cpo_save = &cpo
 set cpo&vim
 
+" Vim fills the menus Edit.Color Scheme, Edit.Keymap and Tools.Compiler when the
+" cursor first rests: hundreds of files looked at, a stop of half a second when
+" the bundle is on a network disk.  "Show ... in Menu" there does it when asked.
+silent! autocmd! SetupLazyloadMenus
+
 " The first font family fontconfig has; the last one when it cannot tell.
+" Through /bin/sh: a csh login shell would run the user's ~/.cshrc first.
 function! CavimPickFont(families) abort
   if empty(a:families)
     return ''
   endif
-  let l:have = executable('fc-list') ? system('fc-list : family') : ''
+  let l:shell = [&shell, &shellcmdflag, &shellredir]
+  try
+    set shell=/bin/sh shellcmdflag=-c shellredir=>%s\ 2>&1
+    let l:have = system('command -v fc-list >/dev/null && fc-list : family')
+  finally
+    let [&shell, &shellcmdflag, &shellredir] = l:shell
+  endtry
   for l:f in a:families
     if l:have =~? '\%(^\|[\n,]\)' . escape(l:f, '.\') . '\%($\|[\n,]\)'
       return l:f

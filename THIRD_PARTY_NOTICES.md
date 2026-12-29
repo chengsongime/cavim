@@ -10,6 +10,7 @@ Cavim 自己的代码用 MIT 许可证，全文见 [LICENSE](LICENSE)。
 | `indent/systemverilog.vim` | [Vim](https://github.com/vim/vim) 9.2 的同名文件，有修改，改动处标了 `cavim` | Vim 许可证，全文见 [licenses/VIM-LICENSE.txt](licenses/VIM-LICENSE.txt) |
 | `autoload/cavim/`、`plugin/` 的一部分 | 由 [LazyVerilog](https://github.com/lazyverilog/LazyVerilog) 的 Neovim 客户端移植成 Vim 脚本 | MIT，版权行在 [LICENSE](LICENSE) 里 |
 | `scripts/extras/patches/lsp/` | 对 [yegappan/lsp](https://github.com/yegappan/lsp) 的补丁 | MIT |
+| `scripts/el7/vim-patches/` | 对 [Vim](https://github.com/vim/vim) 9.2 的补丁，安装包里的 Vim 打了这些补丁 | Vim 许可证 |
 | `scripts/extras/patches/vim-signify/` | 对 [vim-signify](https://github.com/mhinz/vim-signify) 的补丁 | MIT |
 | `scripts/extras/patches/vim-vsnip/` | 对 [vim-vsnip](https://github.com/hrsh7th/vim-vsnip) 的补丁 | MIT |
 | `scripts/extras/patches/vim-mark/` | 对 [vim-mark](https://github.com/inkarkat/vim-mark) 的补丁 | Vim 许可证 |

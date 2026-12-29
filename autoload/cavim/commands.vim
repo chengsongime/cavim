@@ -131,7 +131,7 @@ endfunction
 " :cv -- pick a command and run it.
 function! cavim#commands#menu(range, line1, line2) abort
   let l:entries = s:entries()
-  " (The list of what there is: completion has no command, and no menu opens by itself.)
+  " (The list of what there is; completion has no command.)
   let l:i = cavim#ui#select(map(copy(l:entries), 'v:val[2]'),
         \ 'Cavim    ' . (s:chinese() ? '补全：插入模式按 Ctrl-Space' : 'completion: Ctrl-Space in insert mode'))
   if l:i < 0

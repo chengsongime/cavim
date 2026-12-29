@@ -37,8 +37,8 @@ let $DISPLAY = ':' . get(readfile(s:tmp . '/display'), 0, '')
 call TMatch($DISPLAY, '^:\d\+$', 'Xvfb started')
 call add(s:jobs, job_start(['metacity', '--sm-disable'], s:io))
 
-" 'encoding' as the bundle's vimrc sets it: gvim does not run with a Chinese one.
-call writefile(['set nocompatible', 'set encoding=utf-8', 'set runtimepath^=' . fnameescape(s:root)], s:tmp . '/rc.vim')
+" 'encoding' as the bundle's vimrc sets it: gvim does not run with a Chinese one.  Without ~/.vim.
+call writefile(['set nocompatible', 'set encoding=utf-8', 'let &runtimepath = ' . string(s:root) . ' . "," . $VIMRUNTIME', 'let &packpath = ' . string(&packpath)], s:tmp . '/rc.vim')
 function! s:gvim(name) abort
   call add(s:jobs, job_start([v:progpath, '-g', '-f', '-u', s:tmp . '/rc.vim', '-i', 'NONE', '-U', 'NONE',
         \ '--servername', a:name], s:io))

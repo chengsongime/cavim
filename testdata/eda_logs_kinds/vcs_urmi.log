@@ -1,9 +1,9 @@
 Command: vcs -full64 -sverilog +lint=all -top urmi_top urmi_top.sv leaf.sv -Mdir=csrc_urmi \
 -o simv_urmi -l vcs_urmi.log
-                         Chronologic VCS (TM)
-         Version T-2022.06_Full64 -- Sat Dec 19 19:29:01 2026
+                    (A sample for the tests of Cavim.)
+                    (Written in the form that its parser reads;
 
-                    (The notice of the vendor is left out.)
+                    this is not the log of a tool.)
 
 
 

@@ -4,6 +4,8 @@
 execute 'source' fnameescape(expand('<sfile>:p:h') . '/lib.vim')
 
 let s:dir = TCopyFixture('inst')
+call mkdir(s:dir . '/sub')
+call writefile([], s:dir . '/sub/deep.svh')
 let s:inst = ['FIFO U_FIFO(', '  .i_clk(i_clk),', '  .i_rst_n(i_rst_n),', '  .i_data(i_data),', '  .o_data(o_data)', ');']
 " [what, steps, what the steps meet, the lines below the declaration]
 let s:cases = [
@@ -14,9 +16,14 @@ let s:cases = [
       \ ['<C-e>: closed, open again with the next character', [['oFI', 'menu'], ['\<C-e>', 'shut'], ['F', 'menu']],
       \   ['menu', 'shut', 'menu'], ['FIF']],
       \ ['<C-n> <C-e>: what was typed', [['oFI', 'menu'], ['\<C-n>\<C-e>', 'shut']], ['menu', 'shut'], ['FI']],
+      \ ['<C-Space> in the open menu, <CR>: the instance', [['oFI', 'menu'], ['\<C-@>\<CR>', 'inst']], ['menu', 'inst'], s:inst],
+      \ ['<C-Space> before the menu is open, <CR>: the instance', [['oFI\<C-@>', 'space'], ['\<CR>', 'inst']], ['space', 'inst'], s:inst],
       \ ['<C-n>, then backspace over all of it', [['oFI', 'menu'], ['\<C-n>\<BS>\<BS>\<BS>\<BS>', 'shut']], ['menu', 'shut'], ['']],
       \ ]
-" By default the menu opens when it is asked for, its first entry chosen.
+" The files of an `include: at the quote, and again behind a directory.
+let s:cases += [['`include: the files at every level',
+      \ [['o`include \"', 'has sub/'], ['s\<Down>\<CR>', 'has deep.svh"'], ['\<Down>\<CR>', 'shut']], ['has sub/', 'has deep.svh"', 'shut'], ['`include "sub/deep.svh"']]]
+" With auto_complete = 0 the menu opens when it is asked for, its first entry chosen.
 let s:asked_cases = [
       \ ['typing opens no menu', [['oFI', 'shut'], ['F', 'shut']], ['shut', 'shut'], ['FIF']],
       \ ['<C-x><C-o> <CR>: the instance', [['oFI\<C-x>\<C-o>', 'asked'], ['\<CR>', 'inst']], ['asked', 'inst'], s:inst],
@@ -34,7 +41,7 @@ function! s:drive(cases, auto) abort
   call system('mkfifo ' . shellescape(l:fifo))
   call system(printf('TERM=xterm timeout 100 script -qec %s /dev/null <>%s >/dev/null 2>&1',
         \ shellescape(printf('%s%s -Nu %s -i NONE -S %s', v:progpath,
-        \ a:auto ? ' --cmd "let g:cv_test_cfg = {''auto_complete'': 1}"' : '',
+        \ a:auto ? '' : ' --cmd "let g:cv_test_cfg = {''auto_complete'': 0}"',
         \ g:cv_root . '/tests/minimal.vim', g:cv_root . '/tests/drive_complete_keys.vim')),
         \ shellescape(l:fifo)))
   let l:lines = filereadable($CV_DRIVE_OUT) ? readfile($CV_DRIVE_OUT) : []

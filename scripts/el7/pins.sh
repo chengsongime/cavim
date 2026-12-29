@@ -21,5 +21,8 @@ GLIBC_SRC_RPM=glibc-2.28-251.el8_10.55.1.src.rpm
 GLIBC_SRC_URL=https://dl.rockylinux.org/pub/rocky/8/BaseOS/source/tree/Packages/g/$GLIBC_SRC_RPM
 GLIBC_SRC_SHA=1bb9f48c6c045169e8c1789534ee0cf05261114ddec4d892dad5a1f503c4770f
 
+# One value for our patches of Vim (vim-patches/*.patch, in the order of their names).
+vim_patches_id() { cat "$1"/*.patch | sha256sum | cut -d' ' -f1; }
+
 # One value for a set of rpms: their hashes, sorted, on standard input.
 rpms_id() { sort | sha256sum | cut -d' ' -f1; }

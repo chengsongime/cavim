@@ -11,7 +11,7 @@ set nomore
 let s:srcs = 'tb.sv top.sv core.sv sys.sv fifo.sv uart.sv'
 if executable('iverilog') && executable('vvp')
   let s:sim = 'iverilog -g2012 -s tb -o sim.out ' . s:srcs . ' && vvp -n sim.out'
-elseif executable('vcs')
+elseif TTool('vcs')
   let s:sim = 'vcs -full64 -sverilog -top tb -Mdir=csrc_int -o simv_int ' . s:srcs
         \ . ' > vcs_int.log 2>&1 && ./simv_int'
 else

@@ -45,6 +45,7 @@ Cavim 把 [LazyVerilog](https://github.com/lazyverilog/LazyVerilog) 的编辑器
 
 命令名统一成 `cv` + 对象 + 变体，同一对象的命令按 `<Tab>` 时排在一起；调用外部工具的命令用工具名。
 旧名字仍然可用，写在 vimrc 映射里的不用改，但不再列出：输入旧名字的开头按 `<Tab>`，补全成新名字。
+你自己的插件或 vimrc 里有同名的命令（如 `automatic-verilog` 的 `:RtlTree`）时，旧名字归它，这里的用新名字。
 
 | 旧 | 新 |
 |---|---|
@@ -415,7 +416,7 @@ AutoWire、Connect、Interface 等操作在写入前检查整组编辑。若会�
 | `lowercase_commands` | `1` | 命令用小写输入和补全（接管 `:` 命令行的 `<Tab>`/`<S-Tab>`/`<CR>`） |
 | `backspace_key` | `1` | 退格键总能删字：`.vimrc` 里的 `backspace` 缺 `indent`/`eol`/`start`（如 `set backspace=1`）时补全。打开第一个 Verilog 文件时执行，`:cvinfo` 的 `backspace` 行显示当前状态；`0` 不改 |
 | `comment_continue` | `0` | `0`：在 `//` 注释行按回车或 `o`，下一行不自动带 `//`；`1`：沿用 Vim 的 `formatoptions`（自动续注释） |
-| `auto_complete` | `0` | `0`：打字时不弹补全菜单，要用时按 `Ctrl-Space`（或 `Ctrl-X Ctrl-O`；自己映射过的键不动），第一项已选中，回车确认；`1`：边输边弹，`<Down>` / `Ctrl-N` 选中后按回车或 `Ctrl-Y` 确认，没有选中时回车照常换行，`Ctrl-E` 关掉菜单，继续输入时再出现 |
+| `auto_complete` | `1` | `1`：打字时自动弹出补全菜单，`<Down>` / `Ctrl-N` 选中（`Ctrl-Space` 选中第一项）后按回车或 `Ctrl-Y` 确认，没有选中时回车照常换行，`Ctrl-E` 关掉菜单，继续输入时再出现；`0`：不自动弹，要用时按 `Ctrl-Space`（或 `Ctrl-X Ctrl-O`；自己映射过的键不动），第一项已选中，回车确认 |
 | `inst_complete` | `1` | 模块体里单独一行补全出的模块名直接展开成完整例化（AutoInst），光标停在实例名；`0` 只插入模块名 |
 | `inst_name` | `'U_{MODULE}'` | 补全展开和 `:cvinst` 不给实例名时的默认实例名：`{MODULE}` 为大写模块名，`{module}` 原样。不设时，默认名不合工程 toml 的 `instance_pattern` 就改用 `i_{module}` 或 `u_{module}`；设了就总是用它 |
 | `inlay_hints` | `1` | 启动时打开 yegappan/lsp 的 inlay hints；修改后立即刷新。0 时不请求 |
@@ -598,7 +599,7 @@ chip_top = "/tb_top/U_DUT"
 
 ### Verdi 与 gvim 互跳
 
-用 Verdi T-2022.06 在 CentOS 7.9 上测过。
+用真实的 Verdi 在 CentOS 7.9 上测过。
 
 - **gvim → Verdi**：`:verdi` 用工程 filelist 启动 Verdi 并显示光标所在行；Verdi 已开着时只跳转
   （`<leader>vd`）。带波形：`:verdi -ssf sim/wave.fsdb`（其余参数照样传给 Verdi），nTrace 和 nWave
@@ -618,7 +619,7 @@ chip_top = "/tb_top/U_DUT"
 
 ### `#DLY` 在 EDA 流程里
 
-用 2022 年的 VCS、SpyGlass、DC 测过。
+用真实的 VCS、SpyGlass、DC 测过，各一个版本。
 
 - **编辑时**：随包 toml 开启 `[lint.statement] register_delay`（离线包里的服务端才有这条规则）：
   `always_ff` 和边沿触发的 `always` 里没有 `#DLY` / `#(DLY)` 的 `<=` 报警告；文件里

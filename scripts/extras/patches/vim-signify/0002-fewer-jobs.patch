@@ -1,0 +1,129 @@
+Every file opened started all four tools (p4 info asks the network), and every
+rest of the cursor (300 ms) another "git diff", with nothing changed: a steady
+load where the disk is on the network.  Only the tools the file can belong to,
+and at rest only when the text changed since the last diff.
+
+The search of a tool that ended after another one had found the file was never
+counted down: after about fifty files no new one got signs.
+
+--- a/autoload/sy/repo.vim
++++ b/autoload/sy/repo.vim
+@@ -5,13 +5,41 @@
+ " #detect {{{1
+ function! sy#repo#detect(bufnr) abort
+   let sy = getbufvar(a:bufnr, 'sy')
+-  for vcs in s:vcs_list
++  for vcs in filter(copy(s:vcs_list), 's:possible(v:val, sy.path)')
+     let sy.detecting += 1
+     let g:signify_detecting += 1
+     call sy#repo#get_diff(a:bufnr, vcs, function('sy#sign#set_signs'))
+   endfor
+ endfunction
+ 
++" s:possible {{{1
++" Whether the file can be under this VCS at all: its directory is there above
++" the file, or the environment names a server.  Otherwise every file opened
++" starts every tool, and 'p4 info' asks the network.  Then: is it installed?
++let s:vcs_dirs = {'git': '.git', 'svn': '.svn', 'hg': '.hg'}
++let s:installed = {}
++
++function! s:possible(vcs, path) abort
++  if a:vcs ==# 'perforce'
++    if empty($P4PORT . $P4CLIENT . $P4CONFIG . $P4USER . $P4ENVIRO) && !filereadable(expand('~/.p4enviro'))
++      return 0
++    endif
++  elseif has_key(s:vcs_dirs, a:vcs) && !(a:vcs ==# 'git' && !empty($GIT_DIR))
++    let dir = fnamemodify(a:path, ':h')
++    while empty(getftype(dir . '/' . s:vcs_dirs[a:vcs]))
++      let up = fnamemodify(dir, ':h')
++      if up ==# dir
++        return 0
++      endif
++      let dir = up
++    endwhile
++  endif
++  if !has_key(s:installed, a:vcs)
++    let s:installed[a:vcs] = executable(s:vcs_dict[a:vcs])
++  endif
++  return s:installed[a:vcs]
++endfunction
++
+ " s:callback_nvim_stdout{{{1
+ function! s:callback_nvim_stdout(_job_id, data, _event) dict abort
+   let self.stdoutbuf[-1] .= a:data[0]
+@@ -84,6 +112,7 @@
+   endif
+ 
+   let options.func = a:func
++  call setbufvar(a:bufnr, 'sy_tick', getbufvar(a:bufnr, 'changedtick'))
+ 
+   let s:job_gen = get(s:, 'job_gen', 0) + 1
+   let options.job_gen = s:job_gen
+@@ -131,13 +160,17 @@
+   if empty(sy)
+     call sy#verbose(printf('No b:sy found for %s', bufname(a:options.bufnr)), a:options.vcs)
+     return
+-  elseif !empty(sy.updated_by) && sy.updated_by != a:options.vcs
+-    call sy#verbose(printf('Signs already got updated by %s.', sy.updated_by), a:options.vcs)
+-    return
+-  elseif empty(sy.vcs)
++  endif
++  " Every tool that was tried counts down, also one that ends after another has
++  " found the file: from 50 on no file gets signs any more.
++  if sy.detecting > 0
+     let g:signify_detecting -= 1
+     let sy.detecting -= 1
+   endif
++  if !empty(sy.updated_by) && sy.updated_by != a:options.vcs
++    call sy#verbose(printf('Signs already got updated by %s.', sy.updated_by), a:options.vcs)
++    return
++  endif
+ 
+   let fenc = getbufvar(a:options.bufnr, '&fenc')
+   let enc  = getbufvar(a:options.bufnr, '&enc')
+@@ -278,7 +311,7 @@
+     return
+   endif
+ 
+-  for vcs in s:vcs_list
++  for vcs in filter(copy(s:vcs_list), 's:possible(v:val, b:sy.path)')
+     let cmd = s:get_base_cmd(bufnr(''), vcs, g:signify_vcs_cmds)
+     echohl Statement
+     echo cmd
+@@ -678,7 +711,7 @@
+ 
+ if exists('g:signify_skip') && has_key(g:signify_skip, 'vcs')
+   if has_key(g:signify_skip.vcs, 'allow')
+-    let s:vcs_list = filter(copy(g:signify_skip.vcs.allow), 'executable(s:vcs_dict[v:val])')
++    let s:vcs_list = filter(copy(g:signify_skip.vcs.allow), 'has_key(s:vcs_dict, v:val)')
+   elseif has_key(g:signify_skip.vcs, 'deny')
+     for vcs in g:signify_skip.vcs.deny
+       silent! call remove(s:vcs_dict, vcs)
+--- a/autoload/sy.vim
++++ b/autoload/sy.vim
+@@ -77,6 +77,14 @@
+   endif
+ endfunction
+ 
++" #rest {{{1
++" The cursor rests: a new diff only when the text changed since the last one.
++function! sy#rest() abort
++  if empty(get(get(b:, 'sy', {}), 'vcs', [])) || get(b:, 'sy_tick', -1) != b:changedtick
++    call sy#start()
++  endif
++endfunction
++
+ " #stop {{{1
+ function! sy#stop(...) abort
+   let bufnr = bufnr('')
+@@ -137,8 +145,8 @@
+     execute printf('autocmd WinEnter     <buffer=%d> call sy#start()', a:bufnr)
+     execute printf('autocmd BufWritePost <buffer=%d> call sy#start()', a:bufnr)
+ 
+-    execute printf('autocmd CursorHold   <buffer=%d> call sy#start()', a:bufnr)
+-    execute printf('autocmd CursorHoldI  <buffer=%d> call sy#start()', a:bufnr)
++    execute printf('autocmd CursorHold   <buffer=%d> call sy#rest()', a:bufnr)
++    execute printf('autocmd CursorHoldI  <buffer=%d> call sy#rest()', a:bufnr)
+ 
+     execute printf('autocmd FocusGained  <buffer=%d> SignifyRefresh', a:bufnr)
+ 

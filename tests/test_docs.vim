@@ -186,7 +186,7 @@ for s:h in ['使用规则', '报告问题', '退回旧版本']
   call TTrue(index(s:text['QUICKSTART.md'], '## ' . s:h) >= 0, 'QUICKSTART has a section ' . s:h)
 endfor
 let s:issues = s:text['KNOWN_ISSUES.md']
-for s:pat in ['2022', 'RHEL 7\.0', 'NFS']
+for s:pat in ['其他版本没有试过', 'RHEL 7\.0', 'NFS']
   call TTrue(match(s:issues, '^|.*' . s:pat) >= 0, 'known issues: ' . s:pat . ' was not tried')
 endfor
 let s:rows = filter(copy(s:issues), 'v:val =~# "^|" && v:val !~# "^|-"')

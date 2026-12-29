@@ -104,10 +104,21 @@ for s:key in ['<C-@>', '<C-Space>']
 endfor
 
 " Names: Cv + object + variant; what each does is in autoload/cavim/commands.vim.
-" A command that had another name before 2026-12-24 runs under both.
+" A command that had another name before 2026-12-24 runs under both.  Those names
+" are general ones that other plugins have too (:RtlTree of automatic-verilog):
+" theirs stays, and is defined without an error when they load after this file.
+" So ours come last, or when one is used before that (vim -c LintAll); then all of
+" them, as :Connect alone would mean :ConnectGroup if only that was there.
+let s:before = {}
 function! s:renamed(old, new, attributes, command) abort
-  for l:name in [a:new, a:old]
-    execute 'command!' a:attributes l:name a:command
+  execute 'command!' a:attributes a:new a:command
+  let s:before[a:old] = a:attributes . ' ' . a:old . ' ' . a:command
+endfunction
+function! s:define_old() abort
+  for [l:name, l:definition] in items(s:before)
+    if exists(':' . l:name) != 2
+      execute 'command' l:definition
+    endif
   endfor
 endfunction
 
@@ -201,6 +212,14 @@ call s:renamed('Inst', 'CvInst', '-nargs=* -complete=customlist,cavim#inst#compl
 command! -bar -nargs=0 CvFav call cavim#fav#toggle()
 call s:renamed('CvFavs', 'CvFavList', '-bar -nargs=?',
       \ 'call cavim#fav#list(<q-args>)')
+
+augroup cavim
+  execute 'autocmd CmdUndefined' join(sort(keys(s:before)), ',') 'call s:define_old()'
+  autocmd VimEnter * call s:define_old()
+augroup END
+if v:vim_did_enter
+  call s:define_old()
+endif
 
 " Type and complete the commands above in lowercase (:cvformat, :cvinfo).
 call cavim#cmdline#setup()

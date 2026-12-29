@@ -160,10 +160,10 @@ call cavim#verdi#close()
 let g:cavim.eda = s:eda
 
 " ---- the real tool, where there is one ---------------------------------------------------------
-if executable('vcs')
+if TTool('vcs')
   CvProfile unit
   Vcs
-  call TEqual(cavim#eda#wait('VCS', 90000), 0, 'VCS finished without errors')
+  call TEqual(cavim#eda#wait('VCS', 300000), 0, 'VCS finished without errors')
   call TTrue(executable(s:dir . '/.cache/lazyverilog/eda/profile-unit/vcs/simv'), 'VCS built the unit profile in its own directory')
 else
   call TNote('real VCS SKIPPED (no vcs)')

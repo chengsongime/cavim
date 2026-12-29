@@ -46,6 +46,12 @@ function! TTestdata(...) abort
   return g:cv_root . '/testdata' . (empty(l:rel) ? '' : '/' . l:rel)
 endfunction
 
+" Is this EDA tool here to be run?  cavim-selftest leaves the real tools out unless
+" it is asked for them: their licence and speed say nothing about the installation.
+function! TTool(name) abort
+  return empty($CAVIM_TEST_NO_EDA) && executable(a:name)
+endfunction
+
 " Copy testdata/<name> into a fresh scratch directory and return its path.
 " Tests edit buffers and may save files; working on a copy keeps the fixtures
 " pristine.
@@ -111,11 +117,21 @@ function! TInTerminal(script, rows, cols, ...) abort
   if !empty($CV_IN_TERMINAL)
     return
   endif
-  let l:job = term_getjob(term_start([v:progpath, '-Nu', g:cv_root . '/tests/minimal.vim', '-c', 'source ' . fnameescape(a:script)],
+  let l:term = term_start([v:progpath, '-Nu', g:cv_root . '/tests/minimal.vim', '-c', 'source ' . fnameescape(a:script)],
         \ {'env': extend({'CV_IN_TERMINAL': '1', 'TERM': 'xterm-256color'}, a:0 ? a:1 : {}),
-        \ 'term_rows': a:rows, 'term_cols': a:cols, 'hidden': 1}))
+        \ 'term_rows': a:rows, 'term_cols': a:cols, 'hidden': 1})
+  let l:job = term_getjob(l:term)
+  let l:asked = 0
   while job_status(l:job) ==# 'run'
     sleep 20m
+    " Nobody presses ENTER here: say so after 5 s, not after the time limit.
+    let l:screen = filter(map(range(1, a:rows), {_, n -> term_getline(l:term, n)}), {_, l -> l !~# '^\~\=\s*$'})
+    let l:asked = get(l:screen, -1, '') =~# '^Press ENTER' ? l:asked + 1 : 0
+    if l:asked > 250
+      call job_stop(l:job, 'kill')
+      call TTrue(0, 'stopped at "Press ENTER": ' . join(reverse(reverse(l:screen)[:3]), ' | '))
+      call TDone(fnamemodify(a:script, ':t:r'))
+    endif
   endwhile
   execute 'cquit' job_info(l:job).exitval
 endfunction

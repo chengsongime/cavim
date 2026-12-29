@@ -52,7 +52,15 @@ P
 cd "$HOME" && tar xzf "../$2.tar.gz" && cd "$2" && ./install.sh || { echo "accept: install.sh failed"; exit 1; }
 export PATH="$HOME/bin:$PATH"
 $x cavim-doctor || { echo "accept: cavim-doctor failed"; exit 1; }
-$x cavim-selftest; rc=$?
+# The suite as at a user's desk: their own plugins (this one gives errors, and has
+# a command that we have too), and csh as the login shell.
+for d in .vim/plugin .vim/pack/own/start/own/plugin; do
+  mkdir -p "$HOME/$d"
+  printf '%s\n' 'command RtlTree echo "own"' 'command RtlTree echo "twice"' 'NoSuchCommand' > "$HOME/$d/own.vim"
+done
+csh="$(command -v tcsh)" || { echo "accept: no tcsh here"; exit 1; }
+# More at once than at a desk (half of the processors): the VM does nothing else.
+SHELL="$csh" CV_TEST_JOBS=12 $x cavim-selftest --eda; rc=$?
 # As a user in a Chinese non-UTF-8 locale, and in none, without a display.  Its
 # lines say so: "tests passed: N" alone is the whole suite, which counts.sh reads.
 for l in zh_CN.GB18030 C; do

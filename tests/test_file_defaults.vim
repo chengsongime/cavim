@@ -46,7 +46,7 @@ call TTrue(getline(1) ==# '// one', 'a // comment is one still')
 edit!
 
 " --- CTRL-Space ----------------------------------------------------------------------
-call TMatch(maparg('<C-@>', 'i'), '<C-X><C-O>', 'an RTL file: completion')
+call TMatch(maparg('<C-@>', 'i'), 'cavim#complete#ask', 'an RTL file: completion')
 call feedkeys("ggOtyped last\<Esc>", 'xt')
 edit!
 execute 'edit' fnameescape(s:dir . '/lazyverilog.toml')

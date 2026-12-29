@@ -1,0 +1,45 @@
+resolve() reads every directory of a path: 700 file accesses at the first
+completion, half a second on a network disk, nearly all for files that do not
+exist.  Look whether the file is there first.
+
+--- a/autoload/vsnip/source/snipmate.vim
++++ b/autoload/vsnip/source/snipmate.vim
+@@ -26,9 +26,9 @@
+   let paths = []
+   for dir in s:get_source_dirs(a:bufnr)
+     for filetype in a:filetypes
+-      let path = resolve(expand(printf('%s/%s.snippets', dir, filetype)))
+-      if has_key(s:cache, path) || filereadable(path)
+-        call add(paths, path)
++      let path = expand(printf('%s/%s.snippets', dir, filetype))
++      if filereadable(path)
++        call add(paths, resolve(path))
+       endif
+     endfor
+   endfor
+--- a/autoload/vsnip/source/user_snippet.vim
++++ b/autoload/vsnip/source/user_snippet.vim
+@@ -44,9 +44,9 @@
+   let l:paths = []
+   for l:dir in s:get_source_dirs(a:bufnr)
+     for l:filetype in l:filetypes
+-      let l:path = resolve(expand(printf('%s/%s.json', l:dir, l:filetype)))
+-      if has_key(s:cache, l:path) || filereadable(l:path)
+-        call add(l:paths, l:path)
++      let l:path = expand(printf('%s/%s.json', l:dir, l:filetype))
++      if filereadable(l:path)
++        call add(l:paths, resolve(l:path))
+       endif
+     endfor
+   endfor
+--- a/autoload/vsnip/source/vscode.vim
++++ b/autoload/vsnip/source/vscode.vim
+@@ -36,7 +36,7 @@
+     let s:runtimepaths[l:rtp] = v:true
+ 
+     try
+-      let l:package_json = resolve(expand(l:rtp . '/package.json'))
++      let l:package_json = expand(l:rtp . '/package.json')
+       if !filereadable(l:package_json)
+         continue
+       endif

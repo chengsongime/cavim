@@ -48,6 +48,7 @@ vi="$VIM_DIR/build-info.txt"
 (cd "$VIM_DIR" && sed -n 's/^sha256: //p' build-info.txt | sha256sum -c --status) \
   || { echo "$VIM_DIR/bin/vim does not match its build-info.txt" >&2; exit 1; }
 grep -qxF "vim: $VIM_TAG, $VIM_SHA256" "$vi" || { echo "$VIM_DIR is not $VIM_TAG of pins.sh (rerun build-vim.sh)" >&2; exit 1; }
+grep -qxF "patches: $(vim_patches_id "$HERE/vim-patches")" "$vi" || { echo "$VIM_DIR was not built with vim-patches (rerun build-vim.sh)" >&2; exit 1; }
 grep -qxF "rpms: $(awk '!/^#/ && NF {print $3}' "$HERE/devel-rpms.txt" | rpms_id)" "$vi" \
   || { echo "$VIM_DIR was not built with the rpms of devel-rpms.txt" >&2; exit 1; }
 for t in $CV_TOOLS; do
@@ -130,6 +131,8 @@ cp "$HERE"/bundle/licenses/*.txt "$L/lazyverilog/"
 cp "$CV_SERVER_DIR"/licenses/* "$L/lazyverilog/"
 cp "$ROOT/LICENSE" "$L/Cavim.txt"
 cp "$ROOT/licenses/VIM-LICENSE.txt" "$L/"
+mkdir "$L/vim-patches"
+cp "$HERE"/vim-patches/*.patch "$L/vim-patches/"
 cp "$HERE/bundle/licenses-README.txt" "$L/README.txt"
 
 # launchers

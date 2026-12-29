@@ -1,0 +1,185 @@
+Quickfix: go through the entries of the changed buffer only
+
+Every inserted or deleted line made Vim go through all entries of all lists of
+the stack when one of them is in the buffer.  With the 541000 entries of a few
+:CvLintAll runs on a large design, formatting a file (1712 places) took 16 s and
+undoing that another 16 s.  Now a list remembers which entries are in the buffer
+that was changed last; adding or freeing an entry forgets them.  The line numbers
+are the same as before.
+
+--- a/src/quickfix.c
++++ b/src/quickfix.c
+@@ -97,6 +97,10 @@
+     int			qf_multiignore;
+     int			qf_multiscan;
+     long		qf_changedtick;
++
++    int		qf_buf_fnum;	// buffer qf_buf_lines is about; zero when
++				// qf_buf_lines is not valid
++    garray_T	qf_buf_lines;	// entries (qfline_T *) of that buffer
+ } qf_list_T;
+ 
+ /*
+@@ -180,6 +184,7 @@
+ static qf_info_T *qf_alloc_stack(qfltype_T qfltype, int n);
+ static qf_list_T *qf_alloc_list_stack(int n);
+ static void	qf_free(qf_list_T *qfl);
++static void	qf_forget_buf_lines(qf_list_T *qfl);
+ static char_u	*qf_types(int, int);
+ static int	qf_get_fnum(qf_list_T *qfl, char_u *, char_u *);
+ static char_u	*qf_push_dir(char_u *, struct dir_stack_T **, int is_file_stack);
+@@ -1498,12 +1503,15 @@
+ 	if (!qfprev->qf_end_col)
+ 	    qfprev->qf_end_col = fields->end_col;
+ 	if (!qfprev->qf_fnum)
++	{
++	    qf_forget_buf_lines(qfl);
+ 	    qfprev->qf_fnum = qf_get_fnum(qfl,
+ 		    qfl->qf_directory,
+ 		    *fields->namebuf || qfl->qf_directory != NULL
+ 		    ? fields->namebuf
+ 		    : qfl->qf_currfile != NULL && fields->valid
+ 		    ? qfl->qf_currfile : 0);
++	}
+     }
+     if (idx == 'Z')
+ 	qfl->qf_multiline = qfl->qf_multiignore = FALSE;
+@@ -2363,6 +2371,7 @@
+     qfp->qf_next = NULL;
+     qfp->qf_cleared = FALSE;
+     *lastp = qfp;
++    qf_forget_buf_lines(qfl);
+     ++qfl->qf_count;
+     if (qfl->qf_index == 0 && qfp->qf_valid)	// first valid entry
+     {
+@@ -4405,6 +4414,7 @@
+     qfline_T	*qfpnext;
+     int		stop = FALSE;
+ 
++    qf_forget_buf_lines(qfl);
+     while (qfl->qf_count && qfl->qf_start != NULL)
+     {
+ 	qfp = qfl->qf_start;
+@@ -4462,6 +4472,80 @@
+ }
+ 
+ /*
++ * Forget which entries of a list are in the buffer that was changed last.  To
++ * be called when an entry is added or removed or gets another buffer.
++ */
++    static void
++qf_forget_buf_lines(qf_list_T *qfl)
++{
++    if (qfl->qf_buf_fnum == 0)
++	return;
++    qfl->qf_buf_fnum = 0;
++    ga_clear(&qfl->qf_buf_lines);
++}
++
++/*
++ * Make "qf_buf_lines" of a list the entries that are in the current buffer.
++ * Many changes in a row are in one buffer, and going through a long list for
++ * every one of them is slow.
++ * Returns FAIL when out of memory or interrupted.
++ */
++    static int
++qf_find_buf_lines(qf_list_T *qfl)
++{
++    int		i;
++    qfline_T	*qfp;
++
++    if (qfl->qf_buf_fnum == curbuf->b_fnum)
++	return OK;
++    qf_forget_buf_lines(qfl);
++    ga_init2(&qfl->qf_buf_lines, sizeof(qfline_T *), 100);
++    FOR_ALL_QFL_ITEMS(qfl, qfp, i)
++	if (qfp->qf_fnum == curbuf->b_fnum)
++	{
++	    if (ga_grow(&qfl->qf_buf_lines, 1) == FAIL)
++	    {
++		ga_clear(&qfl->qf_buf_lines);
++		return FAIL;
++	    }
++	    ((qfline_T **)qfl->qf_buf_lines.ga_data)
++					 [qfl->qf_buf_lines.ga_len++] = qfp;
++	}
++    if (got_int)
++    {
++	ga_clear(&qfl->qf_buf_lines);
++	return FAIL;
++    }
++    qfl->qf_buf_fnum = curbuf->b_fnum;
++    return OK;
++}
++
++/*
++ * Adjust the line number of one entry for qf_mark_adjust().
++ */
++    static void
++qf_line_adjust(
++	qfline_T	*qfp,
++	linenr_T	line1,
++	linenr_T	line2,
++	long	amount,
++	long	amount_after)
++{
++    if (qfp->qf_cleared)
++	return;
++
++    if (qfp->qf_lnum >= line1 && qfp->qf_lnum <= line2)
++    {
++	if (amount == MAXLNUM)
++	    qfp->qf_cleared = TRUE;
++	else
++	    qfp->qf_lnum += amount;
++    }
++    else if (amount_after && qfp->qf_lnum > line2)
++	qfp->qf_lnum += amount_after;
++}
++
++/*
+  * qf_mark_adjust: adjust marks
+  */
+    void
+@@ -4494,24 +4578,25 @@
+     {
+ 	qf_list_T	*qfl = qf_get_list(qi, idx);
+ 
+-	if (!qf_list_empty(qfl))
++	if (qf_list_empty(qfl))
++	    continue;
++	if (qf_find_buf_lines(qfl) == OK)
++	{
++	    for (i = 0; i < qfl->qf_buf_lines.ga_len; ++i)
++	    {
++		found_one = TRUE;
++		qf_line_adjust(((qfline_T **)qfl->qf_buf_lines.ga_data)[i],
++					line1, line2, amount, amount_after);
++	    }
++	}
++	else
++	{
++	    // Also when interrupted: the flag must stay then.
++	    found_one = TRUE;
+ 	    FOR_ALL_QFL_ITEMS(qfl, qfp, i)
+ 		if (qfp->qf_fnum == curbuf->b_fnum)
+-		{
+-		    found_one = TRUE;
+-		    if (qfp->qf_cleared)
+-			continue;
+-
+-		    if (qfp->qf_lnum >= line1 && qfp->qf_lnum <= line2)
+-		    {
+-			if (amount == MAXLNUM)
+-			    qfp->qf_cleared = TRUE;
+-			else
+-			    qfp->qf_lnum += amount;
+-		    }
+-		    else if (amount_after && qfp->qf_lnum > line2)
+-			qfp->qf_lnum += amount_after;
+-		}
++		    qf_line_adjust(qfp, line1, line2, amount, amount_after);
++	}
+     }
+ 
+     if (!found_one)

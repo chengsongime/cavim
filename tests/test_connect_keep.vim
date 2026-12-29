@@ -34,7 +34,7 @@ endfunction
 let s:srcs = 'tb.sv top.sv core.sv fifo.sv uart.sv'
 if executable('iverilog') && executable('vvp')
   let s:sim = 'iverilog -g2012 -s tb -o sim.out ' . s:srcs . ' && vvp -n sim.out'
-elseif executable('vcs')
+elseif TTool('vcs')
   let s:sim = 'vcs -full64 -sverilog -top tb -Mdir=csrc_keep -o simv_keep ' . s:srcs
         \ . ' > vcs_keep.log 2>&1 && ./simv_keep'
 else

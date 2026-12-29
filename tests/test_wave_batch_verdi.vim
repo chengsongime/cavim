@@ -1,7 +1,7 @@
 " Verify the actual displayed list, not just the Tcl command's return code.
 execute 'source' fnameescape(expand('<sfile>:p:h') . '/lib.vim')
 set nomore hidden
-if !executable('verdi') || !executable('vcs') || empty($DISPLAY)
+if !TTool('verdi') || !TTool('vcs') || empty($DISPLAY)
   call TNote('needs VCS, Verdi and X')
   call TDone('test_wave_batch_verdi SKIPPED')
 endif

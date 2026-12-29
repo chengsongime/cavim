@@ -16,8 +16,8 @@
 #                     "/private/dir => /neutral/dir" is a directory to replace;
 #                     the lines are applied in their order.
 # Always looked for: the home directory of this host, the e-mail addresses of
-# the git user here and of the authors of this repository, and the notices that
-# EDA tools print into their logs.
+# the git user here and of the authors of this repository, and the notices, the
+# banner and the version (letter-year.month) that EDA tools print into their logs.
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 check=0
@@ -27,7 +27,7 @@ if [ "${1:-}" = --check ]; then check=1; shift; fi
 WHAT=$1
 WORDS=${CV_PRIVATE_WORDS:-$ROOT/build/private-words.txt}
 # (Quotes inside the words: this file must not be a finding itself.)
-GENERAL=("proprietary to ""Synopsys" "solvnetplus.""synopsys.com" "All other use, ""reproduction")
+GENERAL=("proprietary to ""Synopsys" "solvnetplus.""synopsys.com" "All other use, ""reproduction" "Chronologic ""VCS")
 FROM=() TO=()
 if [ -f "$WORDS" ]; then
   while IFS= read -r line; do
@@ -69,11 +69,13 @@ bad = 0
 # start of a longer name.
 homes = [re.compile(re.escape(w[:-1]) + rb"(?![a-z0-9_-])") for w in words if w.endswith(b"/")]
 plain = [w for w in words if not w.endswith(b"/")]
+# The version of an EDA tool: a letter, year and month.
+version = re.compile(rb"(?<![a-z0-9_.-])[a-z]-20[0-3][0-9]\.(?:0[1-9]|1[0-2])(?![0-9])")
 
 
 def found(data):
     data = data.lower()
-    return any(w in data for w in plain) or any(h.search(data) for h in homes)
+    return any(w in data for w in plain) or any(h.search(data) for h in homes) or bool(version.search(data))
 
 
 def report(why, path):

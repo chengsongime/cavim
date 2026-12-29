@@ -1227,7 +1227,7 @@ endfunction
 "   [TFIPC-L] Too few instance port connections: input port 'i_hold' is not connected.
 " Sentences naming something in '...' win, then "...", then ones with a
 " number; "Source info: x" alone names the subject of messages like Lint-[UI].
-" Written against VCS T-2022.06 logs (testdata/eda_logs_vcs2022).
+" Samples: testdata/eda_logs_kinds.
 let s:vcs_fields = '\%(Source [Ii]nfo\|Expression\|Module instance\|Liblist\|Config rule\|The expression is from\)'
 function! cavim#eda#vcs_key(block) abort
   let l:prose = []

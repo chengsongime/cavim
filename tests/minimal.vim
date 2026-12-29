@@ -7,6 +7,12 @@ set nocompatible
 " As in the bundle's vimrc.  In a zh_CN.GB18030 or C locale Vim starts with
 " another one, and scripts with UTF-8 text in them do not even load.
 set encoding=utf-8
+" Without the directories of whoever runs the tests: a plugin in ~/.vim would load
+" too, and one error in it stops every test.
+let s:config = empty($XDG_CONFIG_HOME) ? expand('~/.config') : $XDG_CONFIG_HOME
+for s:home in [expand('~/.vim'), s:config . '/vim']
+  let &runtimepath = join(filter(split(&runtimepath, ','), {_, d -> index([s:home, s:home . '/after'], d) < 0}), ',')
+endfor
 filetype plugin indent on
 syntax on
 set hidden
