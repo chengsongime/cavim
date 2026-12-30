@@ -1,6 +1,6 @@
 " EDA tool integration: VCS and SpyGlass runs (async) and their logs/reports
 " into the quickfix list.  The design comes from the project's
-" lazyverilog.toml ([design] vcode / define), the same filelist the server
+" cavim.toml ([design] vcode / define), the same filelist the server
 " indexes, so one file drives both.
 
 if exists('g:autoloaded_cavim_eda')
@@ -11,7 +11,7 @@ let g:autoloaded_cavim_eda = 1
 let s:jobs = {}
 
 " ---------------------------------------------------------------------------
-" Project: lazyverilog.toml -> filelist, defines, work directory
+" Project: cavim.toml -> filelist, defines, work directory
 " ---------------------------------------------------------------------------
 
 function! s:cfg() abort
@@ -53,13 +53,32 @@ function! cavim#eda#glob_dir(dir) abort
   return escape(a:dir, '*?[{`''$\')
 endfunction
 
-" Nearest lazyverilog.toml above path ('' when none).  Not findfile(): that runs
+" The settings file of a project: cavim.toml, or in a directory without one the
+" lazyverilog.toml that it was called until 2026-12 (the server does the same).
+function! cavim#eda#toml_in(dir) abort
+  for l:name in ['cavim.toml', 'lazyverilog.toml']
+    if filereadable(a:dir . '/' . l:name)
+      return a:dir . '/' . l:name
+    endif
+  endfor
+  return ''
+endfunction
+
+" Its name for a message about the current file, or about toml: one with the old
+" name must not send somebody to write a second file.
+function! cavim#eda#toml_name(...) abort
+  let l:toml = a:0 ? a:1 : cavim#eda#find_toml(expand('%:p'))
+  return empty(l:toml) ? 'cavim.toml' : fnamemodify(l:toml, ':t')
+endfunction
+
+" Nearest cavim.toml above path ('' when none).  Not findfile(): that runs
 " what stands between backticks in the name of a directory.
 function! cavim#eda#find_toml(path) abort
   let l:dir = fnamemodify(empty(a:path) ? getcwd() . '/x' : a:path, ':p:h')
   while 1
-    if filereadable(l:dir . '/lazyverilog.toml')
-      return l:dir . '/lazyverilog.toml'
+    let l:toml = cavim#eda#toml_in(l:dir)
+    if !empty(l:toml)
+      return l:toml
     endif
     let l:parent = fnamemodify(l:dir, ':h')
     if l:parent ==# l:dir
@@ -326,7 +345,7 @@ function! cavim#eda#project(...) abort
   else
     let l:toml = cavim#eda#find_toml(l:path)
     if empty(l:toml)
-      return {'error': 'no lazyverilog.toml: :cvprojectnew writes one (or set g:cavim.eda.filelist); none above ' . l:path}
+      return {'error': 'no cavim.toml: :cvprojectnew writes one (or set g:cavim.eda.filelist); none above ' . l:path}
     endif
     let l:p.toml = l:toml
     let l:p.root = fnamemodify(l:toml, ':h')
@@ -526,7 +545,7 @@ function! cavim#eda#add_file(arg) abort
   endif
   let l:p = cavim#eda#project(l:file)
   if has_key(l:p, 'error') || has_key(l:p, 'inline')
-    call cavim#ui#error('CvProjectAdd: ' . get(l:p, 'error', 'the files are listed in lazyverilog.toml itself ([design] vcode): add it there'))
+    call cavim#ui#error('CvProjectAdd: ' . get(l:p, 'error', 'the files are listed in ' . cavim#eda#toml_name(get(l:p, 'toml', '')) . ' itself ([design] vcode): add it there'))
     return 0
   endif
   if has_key(cavim#eda#project_files(l:p).files, l:file)
@@ -735,7 +754,7 @@ endfunction
 function! cavim#eda#precheck(tool, p, ...) abort
   if !cavim#eda#valid_top(get(a:p, 'top', ''))
     call cavim#ui#error(a:tool . ': not started, top is not the name of a module: ' . strtrans(a:p.top)
-          \ . ' (top in lazyverilog.toml, or eda.top)')
+          \ . ' (top in ' . cavim#eda#toml_name(get(a:p, 'toml', '')) . ', or eda.top)')
     return 0
   endif
   let l:dirty = cavim#eda#unsaved(a:p)
@@ -1401,7 +1420,7 @@ endfunction
 " has one; ''.
 function! cavim#eda#no_top(cmd, toml) abort
   return index(a:cmd, '-top') < 0 && !empty(a:toml) && filereadable(a:toml) && !empty(cavim#eda#read_design(a:toml).top)
-        \ ? 'no top given: top = "..." in [eda] of lazyverilog.toml' : ''
+        \ ? 'no top given: top = "..." in [eda] of ' . cavim#eda#toml_name(a:toml) : ''
 endfunction
 
 " Without a license VCS says so on stdout only; its log ends after the banner.
@@ -1710,7 +1729,7 @@ function! cavim#eda#design_top(p) abort
   return !empty(l:d.top) && (empty(a:p.top) || has_key(cavim#eda#read_eda(a:p.toml), 'top')) ? l:d.top : a:p.top
 endfunction
 
-" The clocks and waivers beside lazyverilog.toml, when eda.spyglass_prj names
+" The clocks and waivers beside cavim.toml, when eda.spyglass_prj names
 " none of that type.
 function! s:constraints(root, own) abort
   let l:files = []
@@ -1850,7 +1869,7 @@ function! cavim#eda#spyglass(args) abort
   " It goes into the project file, which is Tcl.
   if l:goal !~# '^[A-Za-z0-9_][A-Za-z0-9_./@,+-]*$'
     call cavim#ui#error('SpyGlass: not started, this is not the name of a goal: ' . strtrans(l:goal)
-          \ . (empty(trim(a:args)) ? ' (spyglass_goal in lazyverilog.toml, or eda.spyglass_goal)' : ''))
+          \ . (empty(trim(a:args)) ? ' (spyglass_goal in ' . cavim#eda#toml_name(l:p.toml) . ', or eda.spyglass_goal)' : ''))
     return 0
   endif
   if !s:ask_clocks(l:p, l:goal)

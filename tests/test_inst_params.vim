@@ -3,7 +3,7 @@
 execute 'source' fnameescape(expand('<sfile>:p:h') . '/lib.vim')
 let s:dir = tempname()
 call mkdir(s:dir)
-call writefile(['[design]', 'vcode = "files.f"', '[autoinst]', 'parameters = "all"', '[format]', 'indent_size = 4', 'column_limit = 100', '[format.instance]', 'align = true'], s:dir . '/lazyverilog.toml')
+call writefile(['[design]', 'vcode = "files.f"', '[autoinst]', 'parameters = "all"', '[format]', 'indent_size = 4', 'column_limit = 100', '[format.instance]', 'align = true'], s:dir . '/cavim.toml')
 call writefile(['leaf.sv', 'top.sv'], s:dir . '/files.f')
 call writefile(['module LEAF #(', '    parameter ADDRESS_WIDTH_OF_THE_PORT = 1,', '    parameter DATA_WIDTH_OF_THE_PORT = 2,', '    parameter NUMBER_OF_THE_ENTRIES = 3,', '    parameter ALMOST_FULL_THRESHOLD = 4', ') (',
       \ '    input  logic clk,', '    output logic q', ');', '    assign q = clk;', 'endmodule'], s:dir . '/leaf.sv')

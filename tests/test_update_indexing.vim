@@ -4,7 +4,7 @@
 execute 'source' fnameescape(expand('<sfile>:p:h') . '/lib.vim')
 set nomore hidden noswapfile
 let s:dir = TCopyFixture('port_ifdef')
-call writefile(map(readfile(s:dir . '/lazyverilog.toml'), 'v:val =~# "^define" ? "define = []" : v:val'), s:dir . '/lazyverilog.toml')
+call writefile(map(readfile(s:dir . '/cavim.toml'), 'v:val =~# "^define" ? "define = []" : v:val'), s:dir . '/cavim.toml')
 execute 'edit' fnameescape(s:dir . '/top.sv')
 call TTrue(TWaitForServer(), 'server ready')
 for s:i in range(200)

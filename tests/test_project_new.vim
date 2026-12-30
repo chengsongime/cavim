@@ -36,7 +36,7 @@ for s:i in range(1, 12)
 endfor
 let s:dir = s:project(s:files)
 let s:toml = s:new(s:dir, ['sim/all.f'])
-call TEqual(expand('%:p'), s:dir . '/lazyverilog.toml', 'the new file is open')
+call TEqual(expand('%:p'), s:dir . '/cavim.toml', 'the new file is open')
 call TEqual(g:cavim_last_select, ['sim/all.f   (12 files)', 'syn/gates.f   (1 file)', 'none of them (write it later)'], 'asked which filelist')
 call TEqual([s:value(s:toml, 'vcode'), s:value(s:toml, 'run_dir')], ['"sim/all.f"', '"sim"'], 'written, with the directory its paths count from')
 call TEqual([s:value(s:toml, 'indent_size'), s:value(s:toml, 'default_indent_level_inside_outmost_block'), s:value(s:toml, 'wrap_end_else_clauses')],
@@ -45,13 +45,13 @@ call TTrue(index(s:toml, 'indent_size = 2   # measured: 11 of 12 files') > 0, 'a
 call TEqual([s:value(s:toml, 'column_limit'), s:value(s:toml, 'register_delay'), s:value(s:toml, 'module_pattern')],
       \ ['100', 'true', '"^[A-Z][A-Z0-9_]*$"'], 'the rest is the house style')
 let s:said = execute('messages')
-call TMatch(s:said, 'wrote .*lazyverilog\.toml; names and #DLY are the house style (change them there); measured in your files: indent 2, module body indented, end else on one line',
+call TMatch(s:said, 'wrote .*cavim\.toml; names and #DLY are the house style (change them there); measured in your files: indent 2, module body indented, end else on one line',
       \ 'all of it said')
 let s:p = cavim#eda#project_files({'filelist': s:dir . '/sim/all.f', 'filelist_flag': '-f', 'root': s:dir, 'run_dir': s:dir . '/sim'})
 call TTrue(has_key(s:p.files, s:dir . '/rtl/m3.sv'), 'run_dir is right: its files exist')
 if executable('lazyverilog-lint')
   let s:out = system('cd ' . shellescape(s:dir) . ' && lazyverilog-lint rtl/m2.sv 2>&1')
-  call TFalse(s:out =~# 'lazyverilog\.toml', 'the server takes every key: ' . s:out)
+  call TFalse(s:out =~# 'cavim\.toml', 'the server takes every key: ' . s:out)
   call TMatch(s:out, "module 'm2' does not match pattern", 'and has the naming rules on')
 else
   call TNote('config check SKIPPED (no lazyverilog-lint)')
@@ -63,7 +63,7 @@ for s:choice in [[-1], [2]]
   let s:toml = s:new(s:dir, s:choice)
   call TTrue(index(s:toml, '# vcode = "rtl/files.f"   # the project filelist (found: sim/all.f, syn/gates.f)') > 0, 'no filelist chosen')
   call TEqual(s:value(s:toml, 'indent_size'), '2', 'measured from the files below')
-  call TMatch(execute('messages'), 'lazyverilog\.toml; set vcode, the filelist; names', 'said')
+  call TMatch(execute('messages'), 'cavim\.toml; set vcode, the filelist; names', 'said')
 endfor
 
 " No clear majority, or too little to measure: the house style.  One filelist: no question.
@@ -81,10 +81,10 @@ for s:which in ['mixed', 'small']
         \ ['4', '0', '', '"all.f"'], s:which . ': the house style')
   call TEqual(s:which ==# 'small' ? filter(copy(s:toml), 'v:val =~# "measured"') : [], [], s:which . ': nothing measured')
 endfor
-call TMatch(execute('messages'), 'lazyverilog\.toml; layout, names and #DLY are the house style (change them there)$', 'said')
+call TMatch(execute('messages'), 'cavim\.toml; layout, names and #DLY are the house style (change them there)$', 'said')
 
 " The template: how to leave the house style, no notes of our own.
-let s:tpl = readfile(g:cv_root . '/templates/lazyverilog.toml')
+let s:tpl = readfile(g:cv_root . '/templates/cavim.toml')
 call TEqual(filter(copy(s:tpl), 'v:val =~? "review\\|coding rule"'), [], 'no internal remarks')
 call TMatch(join(s:tpl, "\n"), 'other names: enable = false in\n# \[lint\.naming\] or patterns of your own; plain <=: register_delay = false', 'how to switch the house rules off')
 " A project with blanks and colons of its own: the formatter leaves them.
@@ -136,7 +136,7 @@ endfor
 execute 'cd' fnameescape(s:dir)
 let s:toml = s:new(s:dir . '/x`touch PWNED`', [])
 call TEqual(readdir(s:dir), ['x`touch PWNED`'], 'nothing run by the name of the directory')
-call TEqual(expand('%:p'), s:dir . '/x`touch PWNED`/lazyverilog.toml', 'and it is written')
+call TEqual(expand('%:p'), s:dir . '/x`touch PWNED`/cavim.toml', 'and it is written')
 call TTrue(index(s:toml, 'indent_size = 2   # measured: 10 of 10 files') > 0, 'measured; an empty file and one of one line have no vote')
 for s:lines in [[], ['`include "a.svh"']]
   let s:dir = s:project({'files.f': ['a.sv'], 'a.sv': s:lines})

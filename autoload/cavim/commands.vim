@@ -16,7 +16,7 @@ let g:autoloaded_cavim_commands = 1
 " What a new project needs comes first.
 let s:groups = [
       \ ['工程', [
-      \   ['CvProjectNew', '[DIR]', '生成 lazyverilog.toml'],
+      \   ['CvProjectNew', '[DIR]', '生成 cavim.toml'],
       \   ['CvProject', '[PROFILE [PROFILE]]', '查看工程配置，或比较两套配置'],
       \   ['CvProjectSwitch', '[PROFILE]', '切换仿真、综合等配置'],
       \   ['CvProjectAdd', '[FILE]', '把当前文件加进文件表'],

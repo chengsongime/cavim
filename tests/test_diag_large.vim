@@ -37,7 +37,7 @@ call TEqual(prop_list(1, {'bufnr': s:bnr, 'end_lnum': -1, 'types': s:types}), []
 " The server sends no more diagnostics than the client shows.
 let s:dir = tempname()
 call mkdir(s:dir, 'p')
-call writefile(['[lint.style]', 'enable = true', 'trailing_whitespace = true'], s:dir . '/lazyverilog.toml')
+call writefile(['[lint.style]', 'enable = true', 'trailing_whitespace = true'], s:dir . '/cavim.toml')
 call writefile(['module w;'] + map(range(1000), '"  wire sig_" . v:val . "; "') + ['endmodule'], s:dir . '/w.sv')
 let s:sent = []
 let s:fn = cavim#lsp#server().fn

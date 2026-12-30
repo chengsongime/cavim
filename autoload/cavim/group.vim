@@ -44,7 +44,7 @@ function! s:query(args) abort
   let l:data = get(l:r.result, 'current', l:r.result)
   if has_key(l:data, 'error')
     if l:data.error ==# 'no compilation group for this file'
-      throw 'Group: no compilation group for this file, check lazyverilog.toml and filelist'
+      throw 'Group: no compilation group for this file, check ' . cavim#eda#toml_name() . ' and filelist'
     endif
     throw 'Group: ' . l:data.error
   endif
@@ -2789,9 +2789,9 @@ function! s:several_hint(error, root, export) abort
     return printf("\nThe profile %s is selected, and nothing below its top uses %s: :cvprojectswitch selects another one (- for [design] alone).",
           \ l:profile, l:module)
   endif
-  return printf("\nNew ports would go to every instance of %s.%s\nTo do it for all of them: set top = \"%s\" in [design] of lazyverilog.toml, save it, run this again, set top back%s."
+  return printf("\nNew ports would go to every instance of %s.%s\nTo do it for all of them: set top = \"%s\" in [design] of %s, save it, run this again, set top back%s."
         \ . "\nThe preview then shows the widths for the default parameters of %s: check the numbers.",
-        \ l:module, a:export ? '' : ' Single ports can be connected with :CvConnect.', a:root,
+        \ l:module, a:export ? '' : ' Single ports can be connected with :CvConnect.', a:root, cavim#eda#toml_name(l:toml),
         \ l:module ==# a:root ? '' : printf(' (%s must have only one %s below it)', a:root, l:module), a:root)
 endfunction
 

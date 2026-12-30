@@ -63,7 +63,7 @@ call cavim#connect#start('fifo', 'uart')
 call TEqual(cavim#index#stats().requests, 3, 'and then cached again')
 " (The server re-reads the project after these; the cache is checked directly.)
 let s:uri = cavim#lsp#buffer_uri()
-execute 'doautocmd BufWritePost ' . fnameescape(s:dir . '/lazyverilog.toml')
+execute 'doautocmd BufWritePost ' . fnameescape(s:dir . '/cavim.toml')
 " An answer given while the project is still being read is not kept: wait for
 " the last one of those, asking past the cache.
 for s:i in range(100)

@@ -93,7 +93,7 @@ call TEqual(s:bad, 0, 'compare: random findings')
 
 " ---- the baseline of many findings ---------------------------------------------
 call writefile(['module m_top;'] + repeat(['wire a;  '], 1200) + ['endmodule'], s:dir . '/m_top.sv')
-call writefile(['', '[lint.style]', 'trailing_whitespace = true'], s:dir . '/lazyverilog.toml', 'a')
+call writefile(['', '[lint.style]', 'trailing_whitespace = true'], s:dir . '/cavim.toml', 'a')
 edit!
 CvRescan
 LintBaseline

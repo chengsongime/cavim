@@ -241,7 +241,7 @@ function! cavim#lint#show(title, table, activate) abort
   call win_gotoid(l:win)
 endfunction
 
-" Project root of path: nearest lazyverilog.toml, else the checkout, else
+" Project root of path: nearest cavim.toml, else the checkout, else
 " the file's directory.
 function! cavim#lint#project_root(path) abort
   let l:dir = fnamemodify(a:path, ':p:h')
@@ -322,7 +322,7 @@ endfunction
 function! cavim#lint#collect(all, ...) abort
   let l:bnr = s:source()
   if !l:bnr && a:all && empty(&buftype) && filereadable(expand('%:p'))
-    " Its lazyverilog.toml, a filelist: the project is that of the directory.
+    " Its cavim.toml, a filelist: the project is that of the directory.
     let l:bnr = bufnr('%')
   endif
   if !l:bnr
@@ -386,7 +386,7 @@ endfunction
 " [note, with the cure, the short one].
 let s:cures = [
       \ ['\C\(this file is not in the filelist\)\(.*\)', '\1 (:cvprojectadd adds it)\2', '\1 (:cvprojectadd adds it)'],
-      \ ['\C\(no lazyverilog\.toml with a filelist for this file\)\(.*\)', '\1 (:cvprojectnew writes one)\2', 'no lazyverilog.toml, :cvprojectnew writes one'],
+      \ ['\C\(no cavim\.toml with a filelist for this file\)\(.*\)', '\1 (:cvprojectnew writes one)\2', 'no cavim.toml, :cvprojectnew writes one'],
       \ ['\C\(\d\+ findings\=\) below a top module .* left out: \(\a\+ \[design\]\.top\)', '&', '\2: \1 left out'],
       \ ]
 

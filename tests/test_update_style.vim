@@ -110,7 +110,7 @@ CvImpact cell_b
 call TFalse(execute('messages') =~# 'not below', 'all below the top')
 
 " ── the project says how a net is named ──────────────────────────────────
-call writefile(['[autoinst]', 'output = "{inst_short}_{port}_w"'], s:d . '/lazyverilog.toml', 'a')
+call writefile(['[autoinst]', 'output = "{inst_short}_{port}_w"'], s:d . '/cavim.toml', 'a')
 execute 'buffer' bufnr('timer.sv')
 call append(search('expired_o'), '  output logic late_o,')
 call cavim#config_set({'test_selects': [1, 0], 'test_confirms': [3, 1]})

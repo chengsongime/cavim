@@ -253,7 +253,7 @@ function! s:path_key(path) abort
 endfunction
 
 " The path shown for a node's file (REVIEW 56).  Default "project": relative
-" to the project root (the lazyverilog.toml directory), so it does not change
+" to the project root (the cavim.toml directory), so it does not change
 " with :cd and same-named files in different directories stay apart; a file
 " outside the project shows as ~/... or a full path.  Jumps use the full
 " path kept in the row data, never this text.

@@ -2,5 +2,5 @@
 
 `ws.sv` for `tests/test_format_whitespace.vim`: trailing
 spaces and tabs, tab indentation, and tabs inside a `//` comment, a string
-literal and a block comment.  The test writes the bundled lazyverilog.toml
+literal and a block comment.  The test writes the bundled cavim.toml
 template next to it in its scratch copy.

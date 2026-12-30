@@ -70,7 +70,7 @@ call TTrue(g:attr != s:warning, 'is no failure')
 " --- the simulation (last: its project starts the server) ------------------------------
 " The command that starts a simulation is on the line to its end.
 let s:project = TCopyFixture('eda_tops')
-call writefile(insert(readfile(s:project . '/lazyverilog.toml'), 'run_dir = "sim"', 2) + ['[eda]', 'top = "tb_chip"'], s:project . '/lazyverilog.toml')
+call writefile(insert(readfile(s:project . '/cavim.toml'), 'run_dir = "sim"', 2) + ['[eda]', 'top = "tb_chip"'], s:project . '/cavim.toml')
 call writefile(['#!/bin/sh', 'for a in "$@"; do [ "$prev" = "-l" ] && log="$a"; [ "$prev" = "-o" ] && out="$a"; prev="$a"; done', 'touch "$log" "$out"'], s:project . '/vcs.sh')
 call setfperm(s:project . '/vcs.sh', 'rwxr-xr-x')
 call cavim#config_set({'eda': {'vcs': s:project . '/vcs.sh', 'open_quickfix': 0}})

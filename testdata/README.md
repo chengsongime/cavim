@@ -10,7 +10,7 @@ LazyVerilog (https://github.com/lazyverilog/LazyVerilog) has these in `tests/fix
 MIT License, Copyright (c) 2025 LazyVerilog Contributors; the text is in `LICENSE` at the top of
 this repository.
 
-- `rtltree/`: `m_top.sv`, `m_leaf.sv` and `rtltree.f` as they are, `lazyverilog.toml` with a
+- `rtltree/`: `m_top.sv`, `m_leaf.sv` and `rtltree.f` as they are, `cavim.toml` with a
   `[design]` section added
 - `implicit/ip/m_leaf.sv`: `rtltree/m_leaf.sv` with other spacing
 - `lint/m_top.sv`: from the file of the same name, body changed

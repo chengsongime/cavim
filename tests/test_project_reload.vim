@@ -29,7 +29,7 @@ let s:toml = ['[design]', 'vcode = "f.f"', '[compilation]', 'background_compilat
       \ '[lint]', 'enable = true', '[lint.style]', 'trailing_whitespace = true']
 for s:p in ['a', 'b']
   call writefile([s:p . '.sv', 'other.sv', '-y ../lib +libext+.sv'], s:dir . '/' . s:p . '/f.f')
-  call writefile(s:toml, s:dir . '/' . s:p . '/lazyverilog.toml')
+  call writefile(s:toml, s:dir . '/' . s:p . '/cavim.toml')
   call writefile(['module other_' . s:p . ' (input logic [7:0] d, output logic [3:0] q);', 'assign q = d[3:0];',
         \ 'endmodule'], s:dir . '/' . s:p . '/other.sv')
 endfor
@@ -105,14 +105,14 @@ CvRescan
 call TEqual(s:known(), s:n, 'and after :CvRescan')
 
 " ---- a toml broken and mended by another program -----------------------------------
-execute 'badd' fnameescape(s:dir . '/a/lazyverilog.toml')
-let s:b = bufnr(s:dir . '/a/lazyverilog.toml')
+execute 'badd' fnameescape(s:dir . '/a/cavim.toml')
+let s:b = bufnr(s:dir . '/a/cavim.toml')
 call bufload(s:b)
 execute 'buffer' fnameescape(s:dir . '/a/a.sv')
-call writefile(['[design'] + s:toml, s:dir . '/a/lazyverilog.toml')
+call writefile(['[design'] + s:toml, s:dir . '/a/cavim.toml')
 call s:lint()
 call TEqual(len(s:diags(s:b)), 1, 'the toml''s error is a diagnostic')
-call writefile(s:toml, s:dir . '/a/lazyverilog.toml')
+call writefile(s:toml, s:dir . '/a/cavim.toml')
 call s:lint()
 call TEqual(len(s:diags(s:b)), 0, 'and gone when it is mended')
 call TDone('test_project_reload')

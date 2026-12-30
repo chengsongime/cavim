@@ -37,7 +37,7 @@ function! s:whole(name) abort
   return a:name =~# '^\\' ? '\V' . escape(a:name, '\') . '\m\%(\s\|$\)\@=' : '\<' . escape(a:name, '\$.*[]~^') . '\>'
 endfunction
 
-" The regular expression of a lazyverilog.toml for Vim; '' when it has something
+" The regular expression of a cavim.toml for Vim; '' when it has something
 " that is not the same there.
 function! s:pattern(regex) abort
   if a:regex =~# '(?[^:]\|\\[^dwsDWS.\\$^|()[\]{}*+?-]\|\[[^]]*\\'

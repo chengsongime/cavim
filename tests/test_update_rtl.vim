@@ -12,7 +12,7 @@ let s:many = 70
 call writefile(['module ARRAY (input wire d, output wire [' . (s:many - 1) . ':0] q);']
       \ + map(range(s:many), 'printf("  CEL C%d (.d(d), .scan(d), .q(q[%d]));", v:val, v:val)') + ['endmodule'], s:dir . '/array.sv')
 call writefile(['array.sv'], s:dir . '/design.f', 'a')
-call writefile(map(readfile(s:dir . '/lazyverilog.toml'), 'v:val =~# "^top" ? "" : v:val'), s:dir . '/lazyverilog.toml')
+call writefile(map(readfile(s:dir . '/cavim.toml'), 'v:val =~# "^top" ? "" : v:val'), s:dir . '/cavim.toml')
 
 function! s:run(command, confirms, ...) abort
   call cavim#config_set({'test_confirms': copy(a:confirms), 'test_selects': a:0 ? copy(a:1) : []})

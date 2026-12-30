@@ -62,7 +62,7 @@ call TEqual(getline(1, '$'), s:text, 'undone')
 " paths do not show the generate block then; what is in it is refused before the
 " menus too, and two instances with a common parent below it can be connected.
 function! s:reload() abort
-  execute 'edit' fnameescape(s:dir . '/lazyverilog.toml')
+  execute 'edit' fnameescape(s:dir . '/cavim.toml')
   silent write!
   execute 'edit' fnameescape(s:dir . '/b_top.sv')
 endfunction

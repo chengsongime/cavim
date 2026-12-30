@@ -30,8 +30,8 @@ call TFalse(exists('g:cavim_last_select'), 'nothing to choose here either')
 call TEqual(s:shown(), 'top.u_core.u_src (src)', 'a module further down')
 
 " No top set: all of them.
-call writefile(filter(readfile(s:dir . '/lazyverilog.toml'), 'v:val !~# "^top"'), s:dir . '/lazyverilog.toml')
-call cavim#config_changed(s:dir . '/lazyverilog.toml')
+call writefile(filter(readfile(s:dir . '/cavim.toml'), 'v:val !~# "^top"'), s:dir . '/cavim.toml')
+call cavim#config_changed(s:dir . '/cavim.toml')
 for s:i in range(100)
   if has_key(cavim#width#query(cavim#lsp#buffer_uri(), ['top.u_core.u_src']), 'top.u_core.u_src') | break | endif
   sleep 100m

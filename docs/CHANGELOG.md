@@ -6,6 +6,30 @@
 
 “默认值变化”是升级后不改设置也会看到的不同。
 
+## 20261229-8c01f70
+
+这一版解决和你自己装的 Vim 插件冲突的问题。Cavim 照常读 `~/.vimrc` 和 `~/.vim`，插件不用卸载；下面的处理只对 Verilog / SystemVerilog 文件起作用。
+
+### 新增
+
+- `cavim --alone 文件`：不读 `~/.vimrc` 和 `~/.vim`，用来判断一个问题是不是自己的插件引起的。
+- `:cvinfo` 和 `cavim-doctor` 列出找到了哪些会冲突的插件、怎么处理的。
+- 选项 `quiet_others`：设成 `0`，Cavim 不动你的其他插件。
+
+### 修复
+
+- 装了 `verilog_systemverilog.vim` 一类插件，或 `~/.vimrc` 里把 `.v`、`.sv` 设成别的文件类型时，补全、检查和跳转都不启动。现在类型会改回来。
+- `~/.vim` 里另有一份 `yegappan/lsp` 时，加载的是那一份，缺少 Cavim 需要的修改。现在总是用随包的。和 `vim-lsp` 也能同时装。
+- 自己的插件映射了回车或 `<Tab>`（vim-endwise、Supertab、SnipMate 等）时，在 RTL 文件里不起作用，或挡住代码片段的跳转。现在两边都能用。
+- 装了 UltiSnips、YouCompleteMe 时，每次启动都弹出"没有 Python"的提示。随包的 Vim 没有 Python，这两个插件用不了，现在不再提示。
+- 自己的插件启动时报错，`cavim-doctor` 只说"没有输出"。现在列出具体的错误。
+
+### 默认值变化
+
+- 自动弹补全菜单的插件（coc.nvim、asyncomplete、AutoComplPop、MUcomplete、neocomplcache 等）和自动检查的插件（ALE、Syntastic）在 RTL 文件里关掉，只留 Cavim 的。其他文件里照旧。
+- auto-pairs、delimitMate 在 RTL 文件里不再配对 `'` 和 `` ` ``。
+- 装了 vim-gitgutter 时，用它显示改动标记，随包的 vim-signify 不启动。
+
 ## 20261229-74d3a5b
 
 这一版主要是体积变小：安装后从约 120 MB 降到约 60 MB，下载从 44 MB 降到约 22 MB。编辑、检查、跳转等功能和速度不变。

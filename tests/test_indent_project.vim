@@ -1,7 +1,7 @@
 " Typed indentation follows the project's formatter setting
 " [format] default_indent_level_inside_outmost_block.  Without a
-" lazyverilog.toml module bodies get one level (upstream's default); with the
-" recommended toml (templates/lazyverilog.toml, value 0) <CR>, gg=G, = on a
+" cavim.toml module bodies get one level (upstream's default); with the
+" recommended toml (templates/cavim.toml, value 0) <CR>, gg=G, = on a
 " selection and :Format all keep them in column 0.
 execute 'source' fnameescape(expand('<sfile>:p:h') . '/lib.vim')
 
@@ -10,9 +10,9 @@ let s:plain = s:root . '/plain'
 let s:proj = s:root . '/proj'
 call mkdir(s:plain, 'p')
 call mkdir(s:proj . '/rtl', 'p')
-call writefile(cavim#toml#text(s:proj), s:proj . '/lazyverilog.toml')
+call writefile(cavim#toml#text(s:proj), s:proj . '/cavim.toml')
 
-call TEqual(cavim#toml#module_indent(s:plain . '/a.sv'), 1, 'no lazyverilog.toml: one level')
+call TEqual(cavim#toml#module_indent(s:plain . '/a.sv'), 1, 'no cavim.toml: one level')
 call TEqual(cavim#toml#module_indent(s:proj . '/rtl/a.sv'), 0, 'recommended toml: column 0')
 
 let s:typed = "imodule m;\<CR>logic a;\<CR>always_comb begin\<CR>a = 1;\<CR>end\<CR>endmodule\<Esc>"
@@ -83,7 +83,7 @@ let s:file2 = s:proj . '/rtl/follow.sv'
 call writefile(['module follow;', 'endmodule'], s:file2)
 execute 'edit' fnameescape(s:file2)
 call TEqual(b:systemverilog_indent_modules, 0, 'follow.sv: column 0 from the toml')
-execute 'split' fnameescape(s:proj . '/lazyverilog.toml')
+execute 'split' fnameescape(s:proj . '/cavim.toml')
 silent %substitute/^default_indent_level_inside_outmost_block = 0/default_indent_level_inside_outmost_block = 1/
 silent write
 close

@@ -10,7 +10,7 @@ function! s:open(define, child, body) abort
   call writefile(a:child, l:dir . '/kid.sv')
   call writefile(['module more (', '  input  logic clk_i,', '  output logic q_o', ');'] + a:body + ['endmodule'], l:dir . '/more.sv')
   call writefile(['kid.sv', 'more.sv'], l:dir . '/design.f')
-  call writefile(['[design]', 'vcode = "design.f"', 'define = ' . a:define, '[compilation]', 'background_compilation = false'], l:dir . '/lazyverilog.toml')
+  call writefile(['[design]', 'vcode = "design.f"', 'define = ' . a:define, '[compilation]', 'background_compilation = false'], l:dir . '/cavim.toml')
   execute 'edit' fnameescape(l:dir . '/more.sv')
   call TTrue(TWaitForServer(), 'server ready')
   for l:i in range(100)
@@ -116,7 +116,7 @@ let s:other = bufnr('%')
 let s:dir = TCopyFixture('port_ifdef')
 call writefile(['`define IN(x) input logic x``_i,', 'module both (', '  input logic clk_i,', '`ifdef DFT', '  `IN(scan)', '`endif', '  output logic q_o', ');', 'endmodule'], s:dir . '/kid.sv')
 call writefile(getline(1, '$'), s:dir . '/more.sv')
-for s:name in ['design.f', 'lazyverilog.toml']
+for s:name in ['design.f', 'cavim.toml']
   call writefile(readfile(expand('%:p:h') . '/' . s:name), s:dir . '/' . s:name)
 endfor
 execute 'edit' fnameescape(s:dir . '/more.sv')

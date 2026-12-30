@@ -35,7 +35,7 @@ call TMatch(s:inspect(5, 'TWICE'), '`TWICE -> ( ( 3 ) + ( 3 ) )', 'nested functi
 call TMatch(s:inspect(9, 'BUS'), '`BUS -> 16\nFrom +define+ .*flags.f', 'nested filelist')
 call TMatch(s:inspect(16, 'VALUE'), '`VALUE -> 3\nFrom include .*inner.svh:1', 'nested include')
 call TMatch(s:inspect(19, 'VALUE'), '`VALUE -> 7\nFrom source .*top.sv:18', 'effective redefinition')
-call TMatch(s:inspect(19, 'CFG_WIDTH'), '`CFG_WIDTH -> 12\nFrom lazyverilog.toml', 'same line, TOML macro')
+call TMatch(s:inspect(19, 'CFG_WIDTH'), '`CFG_WIDTH -> 12\nFrom cavim.toml', 'same line, TOML macro')
 call TMatch(s:inspect(5, 'VALUE'), 'argument of `TWICE.*inner.svh:1', 'argument definition follows include')
 call TFalse(&modified, 'painting and inspection read only')
 call cursor(9, 13)
@@ -51,7 +51,7 @@ execute 'buffer' s:top
 call TMatch(s:inspect(9, 'BUS'), '`BUS -> 24', 'filelist expansion refreshed')
 call cursor(19, 34)
 CvMacroDef
-call TEqual([expand('%:t'), line('.')], ['lazyverilog.toml', 3], 'jump to TOML')
+call TEqual([expand('%:t'), line('.')], ['cavim.toml', 3], 'jump to TOML')
 execute 'buffer' s:top
 call cavim#config_set({'inactive_highlight': 0})
 call TTrue(s:wait(7, 0), 'highlight off')
@@ -99,7 +99,7 @@ call setline(18, '`define VALUE 42')
 doautocmd TextChanged
 sleep 400m
 call TMatch(s:inspect(19, 'VALUE'), '`VALUE -> 42', 'unsaved source')
-execute 'edit' fnameescape(s:dir . '/lazyverilog.toml')
+execute 'edit' fnameescape(s:dir . '/cavim.toml')
 call setline(3, 'define = ["OTHER", "CFG_WIDTH=10"]')
 write
 call TTrue(s:wait(5, 1), 'TOML save re-evaluates branch')

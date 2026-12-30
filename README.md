@@ -114,7 +114,7 @@ Cavim 是 [LazyVerilog](https://github.com/lazyverilog/LazyVerilog) 语言服务
 | 撤销 | `:cvundo` | 连线和批量更新涉及的文件一起恢复 |
 | 设计层次 | `:cvtree`、`:cvtreeelab` | 按源码，或按参数展开后的实例 |
 | 追踪信号 | `:cvdriver`、`:cvload`、`:cvcone` | 直接驱动、直接负载、整个组合逻辑锥 |
-| 格式化 | `:cvformat` | 端口、声明、赋值对齐，规则写在 `lazyverilog.toml` |
+| 格式化 | `:cvformat` | 端口、声明、赋值对齐，规则写在 `cavim.toml` |
 | lint | `:cvlint`、`:cvlintall`、`:cvlintnew` | 当前文件、整个工程、只看新增 |
 | VCS、SpyGlass | `:vcs`、`:spyglass` | 后台运行，结果进 quickfix |
 | Verdi | `:verdi`、`:cvwave` | 和 gvim 互相跳转，把信号加入波形 |
@@ -210,7 +210,7 @@ ls ~/.local/cavim
 
 ### 配置工程
 
-在工程里运行 `:cvprojectnew`，会生成一份 `lazyverilog.toml`。把 `vcode` 指向现有的 filelist：
+在工程里运行 `:cvprojectnew`，会生成一份 `cavim.toml`。把 `vcode` 指向现有的 filelist：
 
 ```toml
 [design]
@@ -235,7 +235,7 @@ cavim rtl/chip_top.sv
 
 | 步骤 | 命令 | 说明 |
 |---|---|---|
-| 1 | `:cvprojectnew` | 生成 `lazyverilog.toml`，在里面填上 filelist（`vcode`）和顶层模块（`top`） |
+| 1 | `:cvprojectnew` | 生成 `cavim.toml`，在里面填上 filelist（`vcode`）和顶层模块（`top`） |
 | 2 | `:cvproject` | 检查配置，没有 `Check` 一节就说明文件都找到了 |
 | 3 | `:cvlintall` | 检查整个工程，回车跳到代码 |
 | 4 | `:cvtreeelab` | 看设计层次，回车跳到代码 |

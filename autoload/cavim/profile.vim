@@ -1,6 +1,6 @@
 " Project profiles (plan B5): one project, several ways to build it.
 "
-"   [design]                    lazyverilog.toml
+"   [design]                    cavim.toml
 "   vcode = "sim.f"
 "   [profile.syn]
 "   vcode = "syn.f"             vcode, define, top: each one set here replaces
@@ -32,7 +32,7 @@ endfunction
 
 " The selected profile for the status line of an RTL file: it stays selected for
 " weeks, and what is not below its top is not in the design.  The directory of a
-" buffer's project is looked up once, and again when a lazyverilog.toml is written.
+" buffer's project is looked up once, and again when a cavim.toml is written.
 let s:generation = 0
 let s:used = {}  " by that directory: the profile this editor goes by
 function! cavim#profile#status() abort
@@ -63,7 +63,7 @@ function! cavim#profile#check() abort
   if empty(l:root) || cavim#profile#selected(l:root) ==# s:used[l:root]
     return
   endif
-  let l:toml = l:root . '/lazyverilog.toml'
+  let l:toml = cavim#eda#toml_in(l:root)
   call cavim#config_changed(l:toml)
   call cavim#index#invalidate()
   call cavim#tree#profile_changed(l:toml)
@@ -99,7 +99,7 @@ endfunction
 function! s:toml(what) abort
   let l:toml = cavim#eda#find_toml(expand('%:p'))
   if empty(l:toml)
-    call cavim#ui#error(a:what . ': no lazyverilog.toml above this file (:cvprojectnew writes one)')
+    call cavim#ui#error(a:what . ': no cavim.toml above this file (:cvprojectnew writes one)')
   endif
   return l:toml
 endfunction
@@ -140,7 +140,7 @@ function! s:name(what, arg, profiles) abort
   elseif index(a:profiles, a:arg) >= 0
     return a:arg
   endif
-  call cavim#ui#error(a:what . ': no [profile.' . a:arg . '] in lazyverilog.toml'
+  call cavim#ui#error(a:what . ': no [profile.' . a:arg . '] in ' . cavim#eda#toml_name()
         \ . (empty(a:profiles) ? '' : ' (there are: ' . join(a:profiles, ', ') . '; - for [design] alone)'))
   return v:null
 endfunction
@@ -177,7 +177,7 @@ function! cavim#profile#command(arg) abort
   let l:profiles = cavim#eda#read_design(l:toml).profiles
   let l:old = cavim#profile#selected(l:root)
   if empty(l:profiles) && empty(l:old)
-    call cavim#ui#error('CvProjectSwitch: lazyverilog.toml has no [profile.NAME] section (see docs/MANUAL.md)')
+    call cavim#ui#error('CvProjectSwitch: ' . cavim#eda#toml_name() . ' has no [profile.NAME] section (see docs/MANUAL.md)')
     return 0
   endif
   if !empty(a:arg)
@@ -201,7 +201,7 @@ function! cavim#profile#command(arg) abort
     return 1
   endif
 
-  " Without a server (it starts with the first RTL file: this is lazyverilog.toml,
+  " Without a server (it starts with the first RTL file: this is cavim.toml,
   " a filelist, an empty window) there is nothing to compare, but the choice can
   " be made: the server and the tools read it when they start.
   if !cavim#lsp#has_server()
@@ -300,7 +300,7 @@ function! s:report(info) abort
     let l:out += map(split(l:i.warning, "\n"), '"  ! " . v:val')
   endif
   " As they nest: a list is indented below the one that names it.
-  let l:out += ['', 'Filelists'] + (empty(l:i.filelists) ? ['  (vcode lines in lazyverilog.toml)'] : [])
+  let l:out += ['', 'Filelists'] + (empty(l:i.filelists) ? ['  (vcode lines in ' . cavim#eda#toml_name() . ')'] : [])
   let l:depth = {}
   for l:f in l:i.filelists
     let l:d = has_key(l:depth, l:f.origin) ? l:depth[l:f.origin] + 1 : 0
@@ -383,7 +383,7 @@ function! s:tools(root, switched) abort
     call add(l:out, '  run in       ' . fnamemodify(l:p.run_dir, ':~:.'))
   endif
   let l:design = cavim#eda#design_top(l:p)
-  call add(l:out, '  top          ' . (empty(l:p.top) ? '(the tool finds it; top = "..." in [eda] of lazyverilog.toml names it)' : l:p.top)
+  call add(l:out, '  top          ' . (empty(l:p.top) ? '(the tool finds it; top = "..." in [eda] of ' . cavim#eda#toml_name(l:p.toml) . ' names it)' : l:p.top)
         \ . (l:design ==# l:p.top ? '' : '; SpyGlass: ' . l:design))
   call add(l:out, '  output       ' . fnamemodify(l:p.workdir, ':~:.'))
   if cavim#verdi#other_profile(l:p)

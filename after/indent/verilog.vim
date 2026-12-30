@@ -8,5 +8,5 @@ if &l:indentexpr ==# 'GetVerilogIndent()'
   runtime indent/systemverilog.vim
   let b:did_indent = s:did
 endif
-" Indent module bodies as the project's :cvformat does (lazyverilog.toml).
+" Indent module bodies as the project's :cvformat does (cavim.toml).
 call cavim#toml#apply_indent()

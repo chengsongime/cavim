@@ -1,9 +1,9 @@
-" :CvToml: the bundled lazyverilog.toml template goes
+" :CvToml: the bundled cavim.toml template goes
 " into the project directory, never over an existing file; the server and
 " the command-line tools accept every key in it.
 execute 'source' fnameescape(expand('<sfile>:p:h') . '/lib.vim')
 
-let s:tpl = readfile(g:cv_root . '/templates/lazyverilog.toml')
+let s:tpl = readfile(g:cv_root . '/templates/cavim.toml')
 call TTrue(index(s:tpl, 'default_indent_level_inside_outmost_block = 0   # module body starts in column 0') >= 0, 'format: module body in column 0')
 call TTrue(index(s:tpl, 'enable_format_on_save = false                   # :cvformat formats on demand') >= 0, 'format on save off')
 call TEqual(filter(copy(s:tpl), 'v:val =~# "align_commented_code"'), ['# align_commented_code = true                   # commented-out code takes the columns of the live code around it'], 'commented-out code: named, off')
@@ -59,19 +59,19 @@ execute 'cd' fnameescape(s:d)
 enew
 CvInfo
 let s:info = join(getbufline(cavim#ui#find_buffer('CavimPreview'), 1, '$'), "\n")
-call TMatch(s:info, 'project    : none: no lazyverilog.toml (sim.f, rtl/files.f found; :cvprojectnew writes one)', ':CvInfo: no project')
+call TMatch(s:info, 'project    : none: no cavim.toml (sim.f, rtl/files.f found; :cvprojectnew writes one)', ':CvInfo: no project')
 call cavim#ui#close_preview()
 execute 'cd' fnameescape(s:cwd)
 
 " With a directory argument: written without asking.
 call delete(s:d . '/sim.f')
 execute 'CvToml' fnameescape(s:d)
-call TEqual(readfile(s:d . '/lazyverilog.toml'), cavim#toml#text(s:d), ':CvToml dir writes the template')
-call writefile(['# mine'], s:d . '/lazyverilog.toml')
+call TEqual(readfile(s:d . '/cavim.toml'), cavim#toml#text(s:d), ':CvToml dir writes the template')
+call writefile(['# mine'], s:d . '/cavim.toml')
 messages clear
 execute 'CvToml' fnameescape(s:d)
-call TEqual(readfile(s:d . '/lazyverilog.toml'), ['# mine'], 'an existing file is not overwritten')
-call TMatch(execute('messages'), 'CvProjectNew: .*lazyverilog.toml exists; not overwritten', 'and the user is told')
+call TEqual(readfile(s:d . '/cavim.toml'), ['# mine'], 'an existing file is not overwritten')
+call TMatch(execute('messages'), 'CvProjectNew: .*cavim.toml exists; not overwritten', 'and the user is told')
 call TEqual(cavim#toml#command('/no/such/dir'), '', 'missing directory refused')
 
 " Without an argument: the checkout of the current file, after asking.
@@ -83,13 +83,13 @@ call writefile(['module M;', 'endmodule'], s:repo . '/rtl/m.sv')
 execute 'edit' fnameescape(s:repo . '/rtl/m.sv')
 call cavim#config_set({'test_confirms': [0]})
 call TEqual(cavim#toml#command(''), '', 'answer no: nothing written')
-call TFalse(filereadable(s:repo . '/lazyverilog.toml'), 'no file after no')
+call TFalse(filereadable(s:repo . '/cavim.toml'), 'no file after no')
 call cavim#config_set({'test_confirms': [1]})
-call TEqual(cavim#toml#command(''), s:repo . '/lazyverilog.toml', 'answer yes: written at the checkout root')
+call TEqual(cavim#toml#command(''), s:repo . '/cavim.toml', 'answer yes: written at the checkout root')
 call TEqual(g:cavim.test_confirms, [], 'asked once')
 messages clear
 call TEqual(cavim#toml#command(''), '', 'a toml above the file: nothing written')
-call TMatch(execute('messages'), 'CvProjectNew: this file already uses .*lazyverilog.toml; nothing written', 'reported')
+call TMatch(execute('messages'), 'CvProjectNew: this file already uses .*cavim.toml; nothing written', 'reported')
 
 " No checkout above the file: a stray empty .git, or one in the home directory
 " (dotfiles), is none, and the template goes to the current directory.
@@ -105,8 +105,8 @@ for [s:sub, s:work] in [['/stray', '/work1'], ['/dot', '/work2']]
   execute 'edit' fnameescape(s:home . s:sub . '/rtl/m.sv')
   execute 'cd' fnameescape(s:home . s:work)
   call cavim#config_set({'test_confirms': [1]})
-  call TEqual(cavim#toml#command(''), s:home . s:work . '/lazyverilog.toml', s:sub . ': written to the current directory')
-  call TFalse(filereadable(s:home . s:sub . '/lazyverilog.toml'), s:sub . ': nothing above the file')
+  call TEqual(cavim#toml#command(''), s:home . s:work . '/cavim.toml', s:sub . ': written to the current directory')
+  call TFalse(filereadable(s:home . s:sub . '/cavim.toml'), s:sub . ': nothing above the file')
 endfor
 let $HOME = s:real_home
 execute 'cd' fnameescape(s:cwd)
@@ -124,7 +124,7 @@ else
   call mkdir(s:p, 'p')
   call writefile(['m.sv'], s:p . '/files.f')
   call writefile(['module M(input logic a, output logic b);', 'assign b = a;', 'endmodule'], s:p . '/m.sv')
-  call writefile(cavim#toml#text(s:p), s:p . '/lazyverilog.toml')
+  call writefile(cavim#toml#text(s:p), s:p . '/cavim.toml')
   let s:out = system('cd ' . shellescape(s:p) . ' && ' . shellescape(s:lint) . ' m.sv 2>&1')
   call TEqual([v:shell_error, s:out], [0, ''], 'template accepted, clean module passes')
   call writefile(['module m(input logic a, output logic b);', 'assign b = a;', 'endmodule'], s:p . '/m.sv')
@@ -139,7 +139,7 @@ else
     let s:out = system('cd ' . shellescape(s:p) . ' && ' . shellescape(s:lint) . ' ' . s:f . ' 2>&1')
     call TEqual([v:shell_error, s:out], [0, ''], s:f . ': always @(...) passes')
   endfor
-  call writefile(map(cavim#toml#text(s:p), 'substitute(v:val, "^no_raw_always = false", "no_raw_always = true", "")'), s:p . '/lazyverilog.toml')
+  call writefile(map(cavim#toml#text(s:p), 'substitute(v:val, "^no_raw_always = false", "no_raw_always = true", "")'), s:p . '/cavim.toml')
   for s:f in ['v.v', 's.sv']
     let s:out = system('cd ' . shellescape(s:p) . ' && ' . shellescape(s:lint) . ' ' . s:f . ' 2>&1')
     call TEqual(count(s:out, 'raw always block should use'), 2, s:f . ': reported when the project asks for it')

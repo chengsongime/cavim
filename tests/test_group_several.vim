@@ -16,7 +16,7 @@ endfunction
 let s:msg = s:run('ExportGroup u_wrap.u_src.o ex', [])
 call TMatch(s:msg, 'exactly one elaborated instance (core has 2, first top\.g_cores\[0\]\.u_core)', 'export: refused')
 call TMatch(s:msg, 'New ports would go to every instance of core\.', 'export: why')
-call TMatch(s:msg, 'set top = "core" in \[design\] of lazyverilog\.toml', 'export: what to do')
+call TMatch(s:msg, 'set top = "core" in \[design\] of cavim\.toml', 'export: what to do')
 let s:msg = s:run('ConnectGroup u_wrap.u_src.o u_dst.i cn', [])
 call TMatch(s:msg, 'every instance of core\. Single ports can be connected with :CvConnect\.', 'route: single ports')
 " A module above that has two of the shared one below it.
@@ -26,7 +26,7 @@ let s:msg = s:run('ExportGroup u_one.u_dst.i ex', [])
 call TMatch(s:msg, 'set top = "top" .* (top must have only one core below it)', 'other module: when it helps')
 silent edit!
 
-split `=s:dir . '/lazyverilog.toml'`
+split `=s:dir . '/cavim.toml'`
 silent %s/^top = .*/top = "core"/
 silent write
 close

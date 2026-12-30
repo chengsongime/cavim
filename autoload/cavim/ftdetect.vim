@@ -64,7 +64,7 @@ function! cavim#ftdetect#attach_header() abort
   augroup cavim_header
     autocmd! * <buffer>
     autocmd BufEnter <buffer> call cavim#preproc#schedule(bufnr('%')) | call cavim#tree#sync()
-    autocmd BufEnter,TextChanged,InsertLeave <buffer> call cavim#inlay#schedule(bufnr('%'))
+    autocmd BufEnter,TextChanged,InsertLeave <buffer> call cavim#inlay#changed(bufnr('%'))
     autocmd TextChanged,InsertLeave,BufWritePost <buffer> call cavim#preproc#refresh_all()
     autocmd BufWinEnter <buffer> call cavim#fold#setup_window()
     autocmd BufWritePre <buffer> call cavim#on_will_save()

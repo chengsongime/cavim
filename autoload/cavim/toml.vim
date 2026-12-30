@@ -1,15 +1,15 @@
-" :CvProjectNew [dir] (review item 9): write the bundled lazyverilog.toml template
-" (templates/lazyverilog.toml) into a project directory.  Never overwrites.
+" :CvProjectNew [dir] (review item 9): write the bundled cavim.toml template
+" (templates/cavim.toml) into a project directory.  Never overwrites.
 "   no dir: the version-control checkout of the current file (never the home
 "   directory, see cavim#lsp#checkout_root()), else the current directory;
-"   asks before writing there.  A lazyverilog.toml that already applies to
+"   asks before writing there.  A cavim.toml that already applies to
 "   the current file is reported instead.
 "   vcode: the only .f file in the directory or one level below, or the one
 "   chosen among several; otherwise left as a commented example.
 "   The layout keys that the project's own files answer clearly are measured,
 "   the rest is the house style.
 
-let s:template = expand('<sfile>:p:h:h:h') . '/templates/lazyverilog.toml'
+let s:template = expand('<sfile>:p:h:h:h') . '/templates/cavim.toml'
 
 " The *.f files in dir and one level below, relative to it.
 function! s:filelists(dir) abort
@@ -17,11 +17,11 @@ function! s:filelists(dir) abort
   return map(glob(l:dir . '/*.f', 0, 1) + glob(l:dir . '/*/*.f', 0, 1), 'v:val[len(a:dir) + 1 :]')
 endfunction
 
-" For :CvInfo: that no lazyverilog.toml applies to the current file, and the
+" For :CvInfo: that no cavim.toml applies to the current file, and the
 " filelists one could name.
 function! cavim#toml#none() abort
   let l:fl = s:filelists(s:project_dir(expand('%:p')))
-  return 'none: no lazyverilog.toml (' . (empty(l:fl) ? '' : join(l:fl[:3], ', ') . (len(l:fl) > 4 ? ', ...' : '') . ' found; ')
+  return 'none: no cavim.toml (' . (empty(l:fl) ? '' : join(l:fl[:3], ', ') . (len(l:fl) > 4 ? ', ...' : '') . ' found; ')
         \ . ':cvprojectnew writes one)'
 endfunction
 
@@ -39,7 +39,7 @@ function! cavim#toml#tell(bnr) abort
     " Not below the line of the :edit, when that command is still running: two lines
     " ask for "Press ENTER".
     redraw
-    call cavim#ui#result('no lazyverilog.toml: :cvprojectnew writes one; no filelist is read for ' . fnamemodify(l:path, ':t')
+    call cavim#ui#result('no cavim.toml: :cvprojectnew writes one; no filelist is read for ' . fnamemodify(l:path, ':t')
           \ . s:found(l:dir))
   endif
 endfunction
@@ -236,6 +236,45 @@ function! s:with_sizes(dir, filelists) abort
   return l:out
 endfunction
 
+" The settings file was lazyverilog.toml until 2026-12: it is still read, and here it
+" gets its new name.
+function! s:is_old(toml) abort
+  return fnamemodify(a:toml, ':t') ==# 'lazyverilog.toml'
+endfunction
+
+function! s:rename(old) abort
+  let l:new = fnamemodify(a:old, ':h') . '/cavim.toml'
+  if !cavim#ui#confirm('Rename ' . fnamemodify(a:old, ':~') . ' to cavim.toml?'
+        \ . "\n(Older versions of Cavim, and LazyVerilog for Neovim, do not find it then.)", "&Rename\n&Cancel")
+    call cavim#ui#echo('CvProjectNew: nothing changed; ' . fnamemodify(a:old, ':~') . ' is used as before', 'None')
+    return ''
+  endif
+  let l:bnr = cavim#lsp#file_bufnr(a:old)
+  if l:bnr > 0 && getbufvar(l:bnr, '&modified')
+    call cavim#ui#error('CvProjectNew: not renamed, ' . fnamemodify(a:old, ':~') . ' has changes that are not saved')
+    return ''
+  elseif !empty(getftype(l:new)) || rename(a:old, l:new)
+    call cavim#ui#error('CvProjectNew: could not rename ' . fnamemodify(a:old, ':~'))
+    return ''
+  endif
+  if l:bnr > 0
+    for l:win in win_findbuf(l:bnr)
+      call win_execute(l:win, 'edit ' . fnameescape(l:new))
+    endfor
+    execute 'silent! bwipeout' l:bnr
+  endif
+  call cavim#index#invalidate()
+  call cavim#config_changed(l:new)
+  call cavim#ui#result('CvProjectNew: renamed to ' . fnamemodify(l:new, ':~') . ', the settings are the same')
+  return l:new
+endfunction
+
+" For :CvInfo: what there is to say about the name of toml.
+function! cavim#toml#note(toml) abort
+  return s:is_old(a:toml) ? ['the old name; :cvprojectnew renames it to cavim.toml']
+        \ : filereadable(fnamemodify(a:toml, ':h') . '/lazyverilog.toml') ? ['the lazyverilog.toml beside it is not read'] : []
+endfunction
+
 function! cavim#toml#command(arg) abort
   if !empty(a:arg)
     " (Vim did what expand() does: -complete=dir.  A second time a name could run.)
@@ -248,14 +287,19 @@ function! cavim#toml#command(arg) abort
     let l:here = expand('%:p')
     let l:here = empty(l:here) ? getcwd() : l:here
     let l:have = cavim#eda#find_toml(l:here . (isdirectory(l:here) ? '/x' : ''))
-    if !empty(l:have)
+    if s:is_old(l:have)
+      return s:rename(l:have)
+    elseif !empty(l:have)
       call cavim#ui#warn('CvProjectNew: this file already uses ' . fnamemodify(l:have, ':p:~') . '; nothing written')
       return ''
     endif
     let l:dir = s:project_dir(l:here)
   endif
   let l:dir = substitute(l:dir, '/\+$', '', '')
-  let l:file = l:dir . '/lazyverilog.toml'
+  let l:file = l:dir . '/cavim.toml'
+  if s:is_old(cavim#eda#toml_in(l:dir))
+    return s:rename(l:dir . '/lazyverilog.toml')
+  endif
   if filereadable(l:file)
     call cavim#ui#warn('CvProjectNew: ' . fnamemodify(l:file, ':~') . ' exists; not overwritten')
     return ''
@@ -289,7 +333,7 @@ function! cavim#toml#command(arg) abort
   return l:file
 endfunction
 
-" [format] default_indent_level_inside_outmost_block of the lazyverilog.toml
+" [format] default_indent_level_inside_outmost_block of the cavim.toml
 " that applies to path (upstream default 1 when there is none or the key is
 " absent): typed indentation (indent/systemverilog.vim) follows it, so a
 " project whose :cvformat keeps module bodies in column 0 types them there too
@@ -299,7 +343,7 @@ function! cavim#toml#module_indent(path) abort
   return l:value !~# '^\d' || str2nr(l:value) > 0
 endfunction
 
-" What stands behind `key =` in [section] of the lazyverilog.toml that applies to
+" What stands behind `key =` in [section] of the cavim.toml that applies to
 " path, a string without its quotes; '' without one.
 function! cavim#toml#value(path, section, key) abort
   let l:toml = cavim#eda#find_toml(a:path)
@@ -323,7 +367,7 @@ function! cavim#toml#format_number(path, key) abort
   return matchstr(cavim#toml#value(a:path, 'format', a:key), '^\d\+')
 endfunction
 
-" The blanks of one level that :cvformat writes for path; 0: no lazyverilog.toml, or one
+" The blanks of one level that :cvformat writes for path; 0: no cavim.toml, or one
 " without [format].
 function! cavim#toml#indent_size(path) abort
   let l:format = cavim#eda#table(cavim#eda#find_toml(a:path), 'format')
@@ -376,7 +420,7 @@ function! s:set_width(bnr, option, value) abort
   let l:width[a:option] = a:value
 endfunction
 
-" A lazyverilog.toml was saved: open Verilog buffers below it follow the
+" A cavim.toml was saved: open Verilog buffers below it follow the
 " new setting.
 function! cavim#toml#saved(path) abort
   let l:dir = fnamemodify(a:path, ':h') . '/'
@@ -402,7 +446,7 @@ endfunction
 " ---- new files ------------------------------------------------------------------------
 
 " Which of the names (the house style first, then as the file name has it) the naming
-" rules of path's lazyverilog.toml take, by the pattern key of [lint.naming] or, when
+" rules of path's cavim.toml take, by the pattern key of [lint.naming] or, when
 " that one is not set, module_pattern.  Without naming rules in the toml the first; with
 " them switched off or without a pattern the second.
 function! cavim#toml#name(path, key, names) abort
@@ -444,7 +488,7 @@ function! s:vim_regex(pattern) abort
 endfunction
 
 " The lines of a template of the bundle (kind: rtl, top, tb, pkg, if, header) with the
-" layout and the delay rule of path's lazyverilog.toml.
+" layout and the delay rule of path's cavim.toml.
 function! cavim#toml#fit(lines, kind, path) abort
   let l:toml = cavim#eda#find_toml(a:path)
   let l:format = cavim#eda#table(l:toml, 'format')

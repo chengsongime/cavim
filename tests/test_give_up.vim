@@ -9,7 +9,7 @@ call mkdir(s:dir, 'p')
 call writefile(['module leaf(input wire a);', 'endmodule', 'module top(input wire a);', '  leaf u_leaf (.a(a));',
       \ '  wire b;', '  wire c;', 'endmodule'], s:dir . '/top.sv')
 call writefile(['top.sv'], s:dir . '/design.f')
-call writefile(['[design]', 'vcode = "design.f"'], s:dir . '/lazyverilog.toml')
+call writefile(['[design]', 'vcode = "design.f"'], s:dir . '/cavim.toml')
 let s:out = s:dir . '/out'
 
 let s:term = term_start([v:progpath, '-Nu', g:cv_root . '/tests/minimal.vim', '-i', 'NONE', '-n', s:dir . '/top.sv'],

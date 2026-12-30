@@ -43,14 +43,14 @@ call TEqual(s:inst('body', 17, 'sync'), [['   for (genvar i = 0; i < N; i++) beg
 
 " ── the default name ─────────────────────────────────────────────────────
 function! s:name(pattern) abort
-  call writefile(['[lint.naming]', 'instance_pattern = ' . a:pattern], s:dir . '/lazyverilog.toml')
+  call writefile(['[lint.naming]', 'instance_pattern = ' . a:pattern], s:dir . '/cavim.toml')
   return cavim#inst#default_name('sync')
 endfunction
 call TEqual(s:name('"^(u|dut)_\\w+$"'), 'u_sync', 'u_ where i_ does not fit')
 call TEqual(s:name('''^U_[A-Z0-9_]+$'''), 'U_SYNC', 'the house name fits')
 call TEqual(s:name('"^(?:[a-z]+)_x=?$"'), 'U_SYNC', 'nothing fits: the house name')
 call TEqual(s:name('"^i_(?!sync)"'), 'U_SYNC', 'a pattern that Vim has no word for')
-call writefile(['[lint.naming]', 'module_pattern = "^i_"', '#instance_pattern = "^i_"'], s:dir . '/lazyverilog.toml')
+call writefile(['[lint.naming]', 'module_pattern = "^i_"', '#instance_pattern = "^i_"'], s:dir . '/cavim.toml')
 call TEqual(cavim#inst#default_name('sync'), 'U_SYNC', 'no pattern')
 call s:name('"^i_"')
 let g:cavim.inst_name = 'X_{module}'

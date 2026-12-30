@@ -1,10 +1,10 @@
 " A lint baseline belongs to the settings of the project, not to the text of
-" its files: comments and layout of lazyverilog.toml leave it, and after a
+" its files: comments and layout of cavim.toml leave it, and after a
 " change of the filelist the last one is compared with, and said to be older.
 execute 'source' fnameescape(expand('<sfile>:p:h') . '/lib.vim')
 set nomore columns=200
 let s:dir = TCopyFixture('lint_all')
-let s:toml = s:dir . '/lazyverilog.toml'
+let s:toml = s:dir . '/cavim.toml'
 let s:text = readfile(s:toml)
 let s:list = readfile(s:dir . '/design.f')
 call cavim#config_set({'lint_baseline_dir': s:dir . '/.baseline'})

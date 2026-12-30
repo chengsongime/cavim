@@ -11,7 +11,7 @@ endfunction
 let s:real = executable('git')
 if s:real
   call s:git('init -q')
-  call s:git('add m_top.sv m_sub.sv design.f lazyverilog.toml')
+  call s:git('add m_top.sv m_sub.sv design.f cavim.toml')
   call s:git('-c user.name=Test -c user.email=test@example.invalid -c commit.gpgsign=false commit -qm initial')
 endif
 let s:lines = copy(s:orig)

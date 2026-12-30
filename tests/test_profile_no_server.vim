@@ -1,9 +1,9 @@
-" :CvProjectSwitch where no server runs yet: from lazyverilog.toml, a filelist or
+" :CvProjectSwitch where no server runs yet: from cavim.toml, a filelist or
 " an empty window (it said "no Cavim LSP client attached" and changed nothing).
 execute 'source' fnameescape(expand('<sfile>:p:h') . '/lib.vim')
 set nomore columns=200
 let s:dir = TCopyFixture('profile')
-let s:toml = s:dir . '/lazyverilog.toml'
+let s:toml = s:dir . '/cavim.toml'
 
 function! s:run(cmd) abort
   let v:errmsg = ''
@@ -32,7 +32,7 @@ edit sim.f
 let s:out = s:run('CvProjectSwitch -')
 call TEqual(cavim#profile#selected(s:dir), '', 'filelist: ' . s:out)
 call TMatch(s:run('CvProjectSwitch design'), '\[design\] is selected already', 'by its name in the menu')
-edit lazyverilog.toml
+edit cavim.toml
 let g:cavim.test_selects = ['syn']
 let s:out = s:run('CvProjectSwitch')
 call TEqual(cavim#profile#selected(s:dir), 'syn', 'toml, from the menu: ' . s:out)
@@ -61,7 +61,7 @@ call TEqual(cavim#lsp#has_server(), 1, 'server runs')
 call TEqual(s:ports(['i_data:16', 'i_scan:1', 'o_data:16']), ['i_data:16', 'i_scan:1', 'o_data:16'], 'editor: profile syn')
 
 " ---- and from the toml with the server running, with the comparison ----
-edit lazyverilog.toml
+edit cavim.toml
 let s:out = s:run('CvProjectSwitch -')
 call TEqual(cavim#profile#selected(s:dir), '', 'toml with a server: ' . s:out)
 call TMatch(join(getbufline(cavim#ui#find_buffer('CavimPreview'), 1, '$'), "\n"), 'filelist: syn.f -> sim.f', 'the difference is shown')

@@ -7,7 +7,7 @@
 #   SRC_DIR      tree with .sv/.svh/.v/.vh files
 #   WORK_DIR     new directory for the copy (must not exist, and must be
 #                neither inside SRC_DIR nor contain it)
-#   CONFIG_TOML  lazyverilog.toml to format with (copied to the root of the
+#   CONFIG_TOML  cavim.toml to format with (copied to the root of the
 #                copies, replacing one found there); default: the tree's own
 #
 # The copies hold regular files only: symbolic links in SRC_DIR are copied as
@@ -96,12 +96,14 @@ for d in "$ORIG" "$OUT"; do
   [ -z "$(find "$d" -type l -print -quit)" ] || die "symbolic link left in $d"
   if [ -n "$CFG" ]; then
     # A plain file now (no links in the copy): cp overwrites it in place.
-    cp -- "$CFG" "$d/lazyverilog.toml" || die "installing $CFG in $d failed"
+    cp -- "$CFG" "$d/cavim.toml" || die "installing $CFG in $d failed"
   fi
 done
 [ "$(list_sources "$OUT" | tr -cd '\0' | wc -c)" -eq "$n_src" ] || die "copy of $SRC is incomplete"
 
-LIMIT=$(sed -n 's/^[[:space:]]*column_limit[[:space:]]*=[[:space:]]*\([0-9]*\).*/\1/p' "$OUT/lazyverilog.toml" 2>/dev/null | head -1)
+CONF="$OUT/cavim.toml"
+[ -f "$CONF" ] || CONF="$OUT/lazyverilog.toml"  # its old name, still read
+LIMIT=$(sed -n 's/^[[:space:]]*column_limit[[:space:]]*=[[:space:]]*\([0-9]*\).*/\1/p' "$CONF" 2>/dev/null | head -1)
 LIMIT=${LIMIT:-100}
 [ "$LIMIT" = 0 ] && LIMIT=100
 

@@ -1,6 +1,6 @@
 " docs/MANUAL.md goes with the bundle: it has every [format*], [autoinst] and [autoff]
 " option of the template of :cvprojectnew and of the server's example file, with the
-" value the template writes, and the generated lazyverilog.toml points there.
+" value the template writes, and the generated cavim.toml points there.
 execute 'source' fnameescape(expand('<sfile>:p:h') . '/lib.vim')
 let s:manual = readfile(g:cv_root . '/docs/MANUAL.md')
 let s:from = match(s:manual, '^### 格式、AutoInst、AutoFF 选项$')
@@ -44,7 +44,7 @@ function! s:options(file) abort
   return l:out
 endfunction
 
-let s:all = s:options(g:cv_root . '/templates/lazyverilog.toml')
+let s:all = s:options(g:cv_root . '/templates/cavim.toml')
 call TTrue(len(s:all) > 25, 'options of the template: ' . len(s:all))
 call TEqual(filter(copy(s:all), 'get(get(s:table, v:val[0], {}), v:val[1], "missing") !=# v:val[2]'), [],
       \ 'the manual has each with the value of the template')
@@ -55,5 +55,5 @@ if isdirectory(g:cv_root . '/reference')
   call TEqual(filter(copy(s:all), '!has_key(get(s:table, v:val[0], {}), v:val[1])'), [], 'the manual has each')
 endif
 
-call TMatch(join(cavim#toml#text(tempname())[0:3], "\n"), 'docs/MANUAL\.md', 'lazyverilog.toml points to it')
+call TMatch(join(cavim#toml#text(tempname())[0:3], "\n"), 'docs/MANUAL\.md', 'cavim.toml points to it')
 call TDone('test_manual_options')

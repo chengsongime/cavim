@@ -106,7 +106,7 @@ endfunction
 function! s:nothing() abort
   let l:own = get(cavim#eda#table(cavim#eda#find_toml(expand('%:p')), 'autoff'), 'register_pattern', '')
   return 'nothing to insert for x/nxt_x, cur_st/nxt_st, ' . (empty(l:own) ? 'x_d/x_q, r_x' : '/' . l:own . '/')
-        \ . '; others: [autoff] register_pattern in lazyverilog.toml'
+        \ . '; others: [autoff] register_pattern in ' . cavim#eda#toml_name()
 endfunction
 
 function! cavim#autoff#run(uri, line, all) abort

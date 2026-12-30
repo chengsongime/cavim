@@ -4,7 +4,7 @@ What `templates/<kind>.<ext>` expands to for these file names, with author
 `tester` and date `2026-12-19`, every field left at its default.
 Written by an independent renderer, not by vim-vsnip; used by
 `tests/test_templates.vim`, which also formats each one with the
-`templates/lazyverilog.toml` settings and expects no change.
+`templates/cavim.toml` settings and expects no change.
 
 | file | template | kind |
 |---|---|---|

@@ -1,11 +1,11 @@
 " What :Format does with whitespace, with the bundled
-" lazyverilog.toml template.  Trailing blanks go, tab indentation becomes
+" cavim.toml template.  Trailing blanks go, tab indentation becomes
 " spaces, tabs inside // and /* */ comments and string literals stay, and a
 " range format touches only the selected lines.
 execute 'source' fnameescape(expand('<sfile>:p:h') . '/lib.vim')
 
 let s:dir = TCopyFixture('format_whitespace')
-call writefile(cavim#toml#text(s:dir), s:dir . '/lazyverilog.toml')
+call writefile(cavim#toml#text(s:dir), s:dir . '/cavim.toml')
 let s:orig = readfile(s:dir . '/ws.sv')
 call TTrue(len(filter(copy(s:orig), 'v:val =~# "\\s$"')) >= 4 && len(filter(copy(s:orig), 'v:val =~# "^\\t"')) >= 5,
       \ 'fixture has trailing blanks and tab indentation')

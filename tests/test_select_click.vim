@@ -11,7 +11,7 @@ call writefile(['module leaf(input wire a, output wire b);', '  assign b = a;', 
       \ 'module top_a(input wire a, output wire x);', '  leaf u_one (.a(a), .b(x));', 'endmodule',
       \ 'module top_b(input wire a, output wire x);', '  leaf u_two (.a(a), .b(x));', 'endmodule'], s:dir . '/top.sv')
 call writefile(['top.sv'], s:dir . '/design.f')
-call writefile(['[design]', 'vcode = "design.f"'], s:dir . '/lazyverilog.toml')
+call writefile(['[design]', 'vcode = "design.f"'], s:dir . '/cavim.toml')
 let s:out = s:dir . '/out'
 
 let s:term = term_start([v:progpath, '-Nu', g:cv_root . '/tests/minimal.vim', '-i', 'NONE', '-n',

@@ -60,17 +60,17 @@ call TMatch(join(getbufline(cavim#ui#find_buffer('CavimPreview'), 1, '$'), "\n")
 call cavim#ui#close_preview()
 
 " ---- nothing to check against ----------------------------------------------------------
-for [s:name, s:why] in [['nolist', 'no \[design\]\.vcode in lazyverilog\.toml'], ['gone', 'filelist .*/gone/gone\.f is not there'],
-      \ ['plain', 'no lazyverilog\.toml with a filelist for this file']]
+for [s:name, s:why] in [['nolist', 'no \[design\]\.vcode in cavim\.toml'], ['gone', 'filelist .*/gone/gone\.f is not there'],
+      \ ['plain', 'no cavim\.toml with a filelist for this file']]
   execute 'edit' fnameescape(s:dir . '/' . s:name . '/clean.v')
   call TEqual(s:run('Lint'), [], s:name)
   call TMatch(s:said, 'Lint: no violations found in what was checked; .*' . s:why, s:name . ': Lint says why that is little')
 endfor
 execute 'edit' fnameescape(s:dir . '/nolist/clean.v')
 call s:run('Lint')
-call TMatch(s:said, 'no \[design\]\.vcode in lazyverilog\.toml: this file is checked by itself', 'Lint checks the file all the same')
+call TMatch(s:said, 'no \[design\]\.vcode in cavim\.toml: this file is checked by itself', 'Lint checks the file all the same')
 call s:run('LintAll')
-call TMatch(s:said, 'LintAll: nothing was checked; no \[design\]\.vcode in lazyverilog\.toml\n*$', 'LintAll does not, and does not say it did')
+call TMatch(s:said, 'LintAll: nothing was checked; no \[design\]\.vcode in cavim\.toml\n*$', 'LintAll does not, and does not say it did')
 execute 'edit' fnameescape(s:dir . '/gone/clean.v')
 call TEqual(s:run('LintAll'), [], 'LintAll without its filelist')
 call TFalse(s:said =~# 'no violations found\n*$', 'is not clean')
@@ -87,7 +87,7 @@ call TMatch(join(getbufline(cavim#ui#find_buffer('CavimPreview'), 1, '$'), "\n")
 call cavim#ui#close_preview()
 call writefile(['absent1.v', 'absent2.v'], s:dir . '/gone/gone.f')
 bwipeout!
-execute 'edit' fnameescape(s:dir . '/gone/lazyverilog.toml')
+execute 'edit' fnameescape(s:dir . '/gone/cavim.toml')
 CvRescan
 call s:run('LintAll')
 call TMatch(s:said, 'LintAll: nothing was checked; 2 of 2 files', 'nothing at all')

@@ -28,7 +28,7 @@ for s:name in ['项目 甲', 'a b+c(1)@v#2%d']
   silent! %bwipeout!
   let s:dir = s:base . '/' . s:name
   call mkdir(s:dir)
-  call system('cp -r ' . join(map(['lazyverilog.toml', 'design.f', 'rtl'], 'shellescape(s:base . "/" . v:val)'), ' ')
+  call system('cp -r ' . join(map(['cavim.toml', 'design.f', 'rtl'], 'shellescape(s:base . "/" . v:val)'), ' ')
         \ . ' ' . shellescape(s:dir))
   execute 'edit' fnameescape(s:dir . '/rtl/leaf.sv')
   call TTrue(TWaitForServer(), 'server ready')

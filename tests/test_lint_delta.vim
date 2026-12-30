@@ -53,7 +53,7 @@ LintBaseline
 call TTrue(readfile(s:file) !=# s:old, 'approved replace')
 LintNew
 call TMatch(execute('messages'), 'new=0 existing=2 resolved=0', 'replaced')
-let s:toml = s:dir . '/lazyverilog.toml'
+let s:toml = s:dir . '/cavim.toml'
 call writefile(['[lint.style]', 'trailing_whitespace = true'], s:toml, 'a')
 messages clear
 LintNew

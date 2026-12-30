@@ -33,10 +33,10 @@ for s:f in ['m.sv', 'm.v']
   call TTrue(len(s:lines[0]) > 90 && len(s:lines[0]) <= 100, s:f . ': at the 100 columns of the project, not at 78: ' . len(s:lines[0]))
   call TMatch(s:lines[1], '^/// word', s:f . ': goes on with ///')
 endfor
-call writefile(['[design]'], s:dir . '/lazyverilog.toml')
+call writefile(['[design]'], s:dir . '/cavim.toml')
 let s:lines = s:typed(s:dir . '/m.sv')
 call TEqual([len(s:lines), &textwidth], [3, 78], 'a project without column_limit: as before')
-call writefile(['[format]', 'column_limit = 100'], s:dir . '/lazyverilog.toml')
+call writefile(['[format]', 'column_limit = 100'], s:dir . '/cavim.toml')
 set textwidth=60
 execute 'edit!' fnameescape(s:dir . '/m.sv')
 call TEqual(&textwidth, 60, 'the width of the user stays')
@@ -49,7 +49,7 @@ edit!
 call TMatch(maparg('<C-@>', 'i'), 'cavim#complete#ask', 'an RTL file: completion')
 call feedkeys("ggOtyped last\<Esc>", 'xt')
 edit!
-execute 'edit' fnameescape(s:dir . '/lazyverilog.toml')
+execute 'edit' fnameescape(s:dir . '/cavim.toml')
 call feedkeys("Go\<C-@>a\<C-Space>b\<Esc>", 'xt')
 call TEqual(getline('$'), 'ab', 'any other file: nothing, not the text typed last')
 edit!
@@ -64,7 +64,7 @@ function! s:said(message) abort
   endwhile
   return filter(split(execute('messages'), "\n"), 'v:val !~? "maintainer\\|维护者"')
 endfunction
-call TEqual(s:said("lazyverilog.toml value error(s):\n  [lint.statement].regisfalse: unknown key, ignored (line 92)"),
-      \ ['[Cavim] lazyverilog.toml value error(s): [lint.statement].regisfalse: unknown key, ignored (line 92)'], 'one error: one line')
+call TEqual(s:said("cavim.toml value error(s):\n  [lint.statement].regisfalse: unknown key, ignored (line 92)"),
+      \ ['[Cavim] cavim.toml value error(s): [lint.statement].regisfalse: unknown key, ignored (line 92)'], 'one error: one line')
 call TEqual(s:said("two:\n  a\n  b"), ['[Cavim] two:', '  a', '  b'], 'more of them: a line for each')
 call TDone()

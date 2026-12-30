@@ -1,4 +1,4 @@
-" A project's files change without its lazyverilog.toml being saved: a module
+" A project's files change without its cavim.toml being saved: a module
 " file in a -y directory, a filelist that is not called *.f.
 execute 'source' fnameescape(expand('<sfile>:p:h') . '/lib.vim')
 set nomore columns=200

@@ -1,10 +1,10 @@
 " New-file templates: every kind expands to the
-" expected text (testdata/templates_expected_d plus templates_expected_c1 for RTL and top and the testbenches with the :vcs command for the FSDB), :Format with the bundled lazyverilog.toml leaves it unchanged,
+" expected text (testdata/templates_expected_d plus templates_expected_c1 for RTL and top and the testbenches with the :vcs command for the FSDB), :Format with the bundled cavim.toml leaves it unchanged,
 " and :CvNew picks the kind, completes, and refuses non-empty buffers.
 execute 'source' fnameescape(expand('<sfile>:p:h') . '/lib.vim')
 
 let s:exp = TCopyFixture('templates_expected_d')
-call writefile(cavim#toml#text(s:exp), s:exp . '/lazyverilog.toml')
+call writefile(cavim#toml#text(s:exp), s:exp . '/cavim.toml')
 call mkdir(s:exp . '/new', 'p')
 call cavim#config_set({'extras': {'author': 'tester'}, 'test_date': '2026-12-19'})
 call TEqual(cavim#extras#state('vim-vsnip'), 'loaded', 'vim-vsnip loaded')

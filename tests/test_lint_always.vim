@@ -1,5 +1,5 @@
 " The rules on = / <= and on latches cover a plain always @(...), also with
-" no_raw_always off; and a rule turned on in lazyverilog.toml reaches the open
+" no_raw_always off; and a rule turned on in cavim.toml reaches the open
 " file when it is saved, in a project without a filelist too.
 execute 'source' fnameescape(expand('<sfile>:p:h') . '/lib.vim')
 set nomore
@@ -21,7 +21,7 @@ call TEqual(filter(s:rows(), 'v:val =~# "always @"'), [], 'the rules are off')
 call TEqual(cavim#ui#status_diag(), '', 'no marks')
 cclose
 
-execute 'split' fnameescape(s:dir . '/lazyverilog.toml')
+execute 'split' fnameescape(s:dir . '/cavim.toml')
 %substitute/^\(blocking_nonblocking_assignments\|latch_inference_detection\) = false$/\1 = true/
 write
 close

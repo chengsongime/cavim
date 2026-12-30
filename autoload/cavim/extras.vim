@@ -296,7 +296,7 @@ endfunction
 " `DLY), add `parameter DLY = 0.1;` as AutoFF does (below a `// Local
 " parameters` heading of the module when there is one, else right after the
 " module header), so the expansion compiles and the rule is kept.  With
-" register_delay = false in the project's lazyverilog.toml: a plain `<=`.
+" register_delay = false in the project's cavim.toml: a plain `<=`.
 let s:undelayed = []
 function! cavim#extras#before_expand() abort
   call s:delay_back()
@@ -479,7 +479,7 @@ endfunction
 
 " Names from a file name: the module in upper case, and for a testbench TB_<name>
 " testing <NAME> (a tb_ prefix or _tb suffix dropped); as the file name has them when
-" the naming rules of the project's lazyverilog.toml ask for that (cavim#toml#name).
+" the naming rules of the project's cavim.toml ask for that (cavim#toml#name).
 " What an identifier cannot have becomes _ (my-fifo.sv: MY_FIFO), and a digit in
 " front gets an M_ (2port.sv: M_2PORT).
 function! cavim#extras#file_names(fname) abort

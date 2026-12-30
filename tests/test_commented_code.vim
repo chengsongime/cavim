@@ -15,8 +15,8 @@ call cavim#lsp#wait_parsed(bufnr('%'))
 call TEqual(cavim#format('full', 1, line('$')), 0, 'a second :Format changes nothing')
 
 " The option off, in the same Vim: the text of a comment stays as it is.
-let s:toml = readfile(s:dir . '/lazyverilog.toml')
-execute 'split' fnameescape(s:dir . '/lazyverilog.toml')
+let s:toml = readfile(s:dir . '/cavim.toml')
+execute 'split' fnameescape(s:dir . '/cavim.toml')
 %substitute/^align_commented_code = true$/align_commented_code = false/
 write
 close

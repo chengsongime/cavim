@@ -69,15 +69,23 @@ function! cavim#others#attach() abort
   endif
   augroup cavim_others
     autocmd! * <buffer>
-    autocmd BufEnter,InsertEnter <buffer> call s:hold()
+    autocmd BufEnter <buffer> call s:hold()
+    autocmd InsertEnter <buffer> if !s:fresh | call s:hold() | endif
     autocmd BufLeave <buffer> call s:release()
   augroup END
   call s:hold()
 endfunction
 
 " These have a switch for all buffers only, or one that works after their start.
+function! s:stale(timer) abort
+  let s:fresh = 0
+endfunction
 let s:held = {}
+let s:fresh = 0  " looked at since Vim was idle: not on every line of ":g/x/normal A..."
 function! s:hold() abort
+  if !s:fresh
+    let s:fresh = timer_start(0, function('s:stale'))
+  endif
   if exists(':AcpLock') == 2 && !has_key(s:held, 'acp')
     let s:held.acp = 1
     silent! AcpLock

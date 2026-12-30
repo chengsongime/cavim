@@ -4,7 +4,7 @@ execute 'source' fnameescape(expand('<sfile>:p:h') . '/lib.vim')
 set nomore
 let s:first = TCopyFixture('lint')
 let s:second = TCopyFixture('lint_all')
-call writefile(['','[compilation]', 'background_compilation = true'], s:first . '/lazyverilog.toml', 'a')
+call writefile(['','[compilation]', 'background_compilation = true'], s:first . '/cavim.toml', 'a')
 call writefile(['module m_top(input logic [15:0] i_data, output logic [3:0] o_data);',
       \ '    assign o_data = i_data;', 'endmodule'], s:first . '/m_top.sv')
 call cavim#config_set({'lint_baseline_dir': s:first . '/.baselines'})

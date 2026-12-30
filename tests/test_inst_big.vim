@@ -7,7 +7,7 @@ let s:dir = tempname()
 call mkdir(s:dir)
 let s:names = map(range(600), '"sig_" . v:val')
 call writefile(['module leaf (', '  input wire clk,'] + map(copy(s:names), '"  input wire " . v:val . (v:key < 599 ? "," : "")') + [');', 'endmodule'], s:dir . '/leaf.sv')
-call writefile(['[design]', 'vcode = "design.f"'], s:dir . '/lazyverilog.toml')
+call writefile(['[design]', 'vcode = "design.f"'], s:dir . '/cavim.toml')
 call writefile(['leaf.sv', 'big.sv'], s:dir . '/design.f')
 let s:body = []
 for s:i in range(2000)

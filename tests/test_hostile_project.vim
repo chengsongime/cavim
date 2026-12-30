@@ -33,12 +33,12 @@ let s:stl = ' vim: set stl=%{writefile(["x"],$CVM.".stl")} fex=writefile(["x"],$
 call writefile(readfile(s:base . '/m_top.sv') + ['//' . s:mode], s:bare . '/m_top.sv')
 call writefile(['design.f'], s:bare . '/`touch $CVM.f`.f')
 call writefile(['ref: refs/heads/main'], s:bare . '/.git/HEAD')
-let s:toml = readfile(s:base . '/lazyverilog.toml')
+let s:toml = readfile(s:base . '/cavim.toml')
 let s:defines = ['A[exec touch $env(CVM).def]', 'B`touch $CVM.def`', 'C$(touch $CVM.def)', 'D{;exec touch $env(CVM).def', 'E}; exec touch $env(CVM).def; #{',
       \ 'F=\\', 'G;touch $CVM.def']
 function! s:project(top) abort
   let l:toml = ['define = [' . join(map(copy(s:defines), '"''" . v:val . "''"'), ', ') . ']', "top = '" . a:top . "'"]
-  call writefile(extend(copy(s:toml), l:toml, 1), s:proj . '/lazyverilog.toml')
+  call writefile(extend(copy(s:toml), l:toml, 1), s:proj . '/cavim.toml')
 endfunction
 for s:proj in s:projects
   call writefile(readfile(s:base . '/m_top.sv') + ['//' . s:mode, '//' . s:stl], s:proj . '/m_top.sv')
@@ -164,7 +164,7 @@ function! s:eda(top) abort
   call s:project('m_top')
   let l:list = '[' . join(map(copy(s:words), '"''" . v:val . "''"'), ', ') . ']'
   call writefile(['[eda]', "top = '" . a:top . "'", "workdir = 'out `touch $CVM.eda`'", 'vcs_args = ' . l:list, 'verdi_args = ' . l:list,
-        \ "wave_scope = { m_top = '/`touch $CVM.eda`' }"], s:proj . '/lazyverilog.toml', 'a')
+        \ "wave_scope = { m_top = '/`touch $CVM.eda`' }"], s:proj . '/cavim.toml', 'a')
 endfunction
 call s:eda('[exec touch $env(CVM).eda]')
 call s:open(s:proj . '/m_top.sv')
@@ -189,7 +189,7 @@ call TEqual(s:markers(), [], 'nothing run for [eda]')
 " ---- a top that is no name ------------------------------------------------------------
 for s:top in ['m_top;touch $CVM.top', '[exec touch $env(CVM).top]', '`touch $CVM.top`', '-f x', 'm_top $x', 'm-top', 'm_top.']
   call s:project(s:top)
-  call TEqual(cavim#eda#project().top . get(cavim#eda#read_design(s:proj . '/lazyverilog.toml'), 'top', ''), s:top, 'top is read: ' . s:top)
+  call TEqual(cavim#eda#project().top . get(cavim#eda#read_design(s:proj . '/cavim.toml'), 'top', ''), s:top, 'top is read: ' . s:top)
   call cavim#config_set({'eda': {'top': s:top}})
   messages clear
   call TEqual([cavim#eda#vcs(''), cavim#eda#spyglass(''), cavim#verdi#open('')], [0, 0, 0], 'no tool is started with top ' . s:top)
@@ -200,11 +200,11 @@ endfor
 " ---- a goal that is no name -----------------------------------------------------------
 for s:goal in ['lint/lint_rtl;exec touch $env(CVM).goal', '[exec touch $env(CVM).goal]', 'lint/lint_rtl [exec touch $env(CVM).goal]', '-f x', '$x']
   call s:project('m_top')
-  call writefile(['[eda]', "spyglass_goal = '" . s:goal . "'"], s:proj . '/lazyverilog.toml', 'a')
-  call TEqual(cavim#eda#config(s:proj . '/lazyverilog.toml').spyglass_goal, s:goal, 'goal is read: ' . s:goal)
+  call writefile(['[eda]', "spyglass_goal = '" . s:goal . "'"], s:proj . '/cavim.toml', 'a')
+  call TEqual(cavim#eda#config(s:proj . '/cavim.toml').spyglass_goal, s:goal, 'goal is read: ' . s:goal)
   messages clear
   call TEqual(cavim#eda#spyglass(''), 0, 'not started with goal ' . s:goal)
-  call TMatch(execute('messages'), 'not started, this is not the name of a goal: .*spyglass_goal in lazyverilog.toml', 'and says why')
+  call TMatch(execute('messages'), 'not started, this is not the name of a goal: .*spyglass_goal in cavim.toml', 'and says why')
 endfor
 messages clear
 call TEqual(cavim#eda#spyglass('lint/lint_rtl; exit'), 0, 'nor with one that is typed')

@@ -1189,7 +1189,7 @@ function! cavim#lsp#sync_buffer(bnr) abort
 endfunction
 
 " textDocument/willSaveWaitUntil: the server formats on save (and runs AutoArg
-" on save) only when the project's lazyverilog.toml asks for it.  yegappan/lsp
+" on save) only when the project's cavim.toml asks for it.  yegappan/lsp
 " does not send this request, so we send it ourselves from BufWritePre.
 let s:save_left = 3000
 let s:save_notice = 0
@@ -1283,7 +1283,7 @@ function! cavim#lsp#will_save() abort
   call cavim#lsp#sync_buffer(bufnr('%'))
 endfunction
 
-" Tell the server that a lazyverilog.toml was saved.
+" Tell the server that a cavim.toml was saved.
 function! cavim#lsp#config_changed(path) abort
   if empty(cavim#lsp#server())
     return
@@ -1292,7 +1292,7 @@ function! cavim#lsp#config_changed(path) abort
         \ 'settings': {
         \   'lazyverilog': {
         \     'configFile': a:path,
-        \     'reason': 'lazyverilog.toml saved',
+        \     'reason': fnamemodify(a:path, ':t') . ' saved',
         \   },
         \ },
         \ })
@@ -1307,16 +1307,17 @@ function! cavim#lsp#on_left_out(lspserver, reply) abort
   endif
 endfunction
 
-" The server puts all that is wrong in a lazyverilog.toml into one diagnostic on line
+" The server puts all that is wrong in a cavim.toml into one diagnostic on line
 " 1, the lines in its text: one for each of them, where it is.
-let s:config_errors = "lazyverilog.toml value error(s):\n"
+let s:config_errors = '^\%(cavim\|lazyverilog\)\.toml value error(s):\n'
 
 function! cavim#lsp#config_diagnostics(diags) abort
-  if len(a:diags) != 1 || stridx(get(a:diags[0], 'message', ''), s:config_errors) != 0
+  let l:head = len(a:diags) == 1 ? matchstr(get(a:diags[0], 'message', ''), s:config_errors) : ''
+  if empty(l:head)
     return a:diags
   endif
   let [l:out, l:rest] = [[], []]
-  for l:line in split(a:diags[0].message[len(s:config_errors) :], "\n")
+  for l:line in split(a:diags[0].message[len(l:head) :], "\n")
     let l:lnum = str2nr(matchstr(l:line, '(line \zs\d\+\ze)$'))
     if !l:lnum
       call add(l:rest, l:line)
@@ -1329,7 +1330,7 @@ function! cavim#lsp#config_diagnostics(diags) abort
           \ 'start': {'line': l:lnum - 1, 'character': 0}, 'end': {'line': l:lnum - 1, 'character': max([1, strchars(l:name)])}}}))
   endfor
   if !empty(l:rest)
-    call insert(l:out, extend(copy(a:diags[0]), {'message': s:config_errors . join(l:rest, "\n")}))
+    call insert(l:out, extend(copy(a:diags[0]), {'message': l:head . join(l:rest, "\n")}))
   endif
   return l:out
 endfunction

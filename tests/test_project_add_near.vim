@@ -10,7 +10,7 @@ function! s:write(file, lines) abort
 endfunction
 let s:list = ['+incdir+../rtl/inc', '../ip/common/fifo.sv', '../rtl/top_pkg.sv', '../rtl/gpio/gpio_pkg.sv', '../rtl/gpio/gpio.sv',
       \ '../rtl/domain.sv', '../rtl/top.sv', '../rtl/test/tb_top.sv']
-call s:write('lazyverilog.toml', ['[design]', 'vcode = "sim/all.f"', 'run_dir = "sim"'])
+call s:write('cavim.toml', ['[design]', 'vcode = "sim/all.f"', 'run_dir = "sim"'])
 for s:f in map(filter(copy(s:list), 'v:val =~# "^\\.\\."'), 'v:val[3:]')
       \ + ['rtl/pwm/pwm.sv', 'rtl/pwm/pwm_pkg.sv', 'rtl/gpio/deep/pad.sv', 'ip/other/x.sv', 'model/m.sv']
   call s:write(s:f, ['module ' . toupper(fnamemodify(s:f, ':t:r')) . ';', 'endmodule'])

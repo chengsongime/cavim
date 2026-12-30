@@ -10,7 +10,7 @@ call TTrue(TWaitForServer(), 'server ready')
 sleep 300m
 call TFalse(bufexists(s:dir . '/m_sub.sv'), 'm_sub.sv is not open')
 
-call TEqual(cavim#lint#project_root(s:dir . '/m_top.sv'), s:dir, 'project root: the lazyverilog.toml directory')
+call TEqual(cavim#lint#project_root(s:dir . '/m_top.sv'), s:dir, 'project root: the cavim.toml directory')
 call TEqual(cavim#lint#count_files(s:dir, 100), 2, 'two source files in the project')
 call TEqual(cavim#lint#count_files(s:dir, 0), 1, 'counting stops past the limit')
 

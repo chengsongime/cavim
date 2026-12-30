@@ -435,6 +435,7 @@ function! cavim#info() abort
   else
     let l:d = cavim#eda#read_design(l:toml)
     call add(l:lines, '  project    : ' . fnamemodify(l:toml, ':~') . (empty(l:d.profile) ? '' : ', profile ' . l:d.profile))
+    let l:lines += map(cavim#toml#note(l:toml), '"    ! " . v:val')
     let l:res = empty(l:srv) ? {'ok': 0} : cavim#lsp#execute('lazyverilog.projectInfo', [cavim#lsp#buffer_uri(), l:d.profile])
     let l:warning = l:res.ok && type(l:res.result) == v:t_dict ? get(l:res.result, 'warning', '') : ''
     let l:lines += map(split(l:warning, "\n"), '"    ! " . v:val')

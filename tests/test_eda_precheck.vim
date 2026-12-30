@@ -59,7 +59,7 @@ call TEqual(cavim#eda#last_precheck().unsaved, [s:leaf, s:top],
 call TMatch(get(g:, 'cavim_last_select_prompt', ''), 'VCS: 2 unsaved project file(s)', 'cancel: asked')
 let s:pv = join(getbufline(cavim#ui#find_buffer('CavimPreview'), 1, '$'), "\n")
 call TMatch(s:pv, 'filelist\s\+\S*rtl/design\.f', 'preview shows the filelist')
-call TMatch(s:pv, 'config\s\+\S*lazyverilog\.toml', 'preview shows the config')
+call TMatch(s:pv, 'config\s\+\S*cavim\.toml', 'preview shows the config')
 call TMatch(s:pv, 'top\s\+(the tool finds it)', 'preview shows the top')
 call TMatch(s:pv, 'm_top\.sv   (in no window)', 'preview marks the hidden buffer')
 call TMatch(execute('messages'), 'VCS: cancelled, nothing run or saved', 'cancel: told')

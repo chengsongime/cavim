@@ -1,4 +1,4 @@
-" A project without lazyverilog.toml is told of, once.
+" A project without cavim.toml is told of, once.
 execute 'source' fnameescape(expand('<sfile>:p:h') . '/lib.vim')
 set nomore columns=200
 let s:dir = TCopyFixture('implicit')
@@ -9,7 +9,7 @@ call writefile(['../rtl/m_top.sv'], s:dir . '/sim/all.f')
 let s:with = TCopyFixture('lint_nowarn')
 
 function! s:said() abort
-  return filter(split(execute('messages'), "\n"), 'v:val =~# "no lazyverilog.toml"')
+  return filter(split(execute('messages'), "\n"), 'v:val =~# "no cavim.toml"')
 endfunction
 " Until the server has a:file, and what then waits for Vim to be idle is done.
 " (The client lists the buffer before the server is ready: LspAttached comes later.)
@@ -30,7 +30,7 @@ endfunction
 call s:open(s:with . '/m_top.sv')
 call TEqual(s:said(), [], 'with one: nothing')
 call s:open(s:dir . '/rtl/m_top.sv')
-call TEqual(s:said(), ['[Cavim] no lazyverilog.toml: :cvprojectnew writes one; no filelist is read for m_top.sv (found: sim/all.f)'], 'without: told')
+call TEqual(s:said(), ['[Cavim] no cavim.toml: :cvprojectnew writes one; no filelist is read for m_top.sv (found: sim/all.f)'], 'without: told')
 call s:open(s:dir . '/ip/m_leaf.sv')
 call TEqual(len(s:said()), 1, 'once for the project')
 call TDone('test_no_toml')

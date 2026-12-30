@@ -1,12 +1,12 @@
 " Snippet library: every snippet expands to
-" text :Format with the bundled lazyverilog.toml leaves as it is, clocked
+" text :Format with the bundled cavim.toml leaves as it is, clocked
 " assignments carry #DLY (coding rule 4), every snippet has a description
 " for the completion menu, and the context variables (current module, next
 " revision) and the banner re-padding work.
 execute 'source' fnameescape(expand('<sfile>:p:h') . '/lib.vim')
 
 let s:dir = TCopyFixture('templates_expected_d')
-call writefile(cavim#toml#text(s:dir), s:dir . '/lazyverilog.toml')
+call writefile(cavim#toml#text(s:dir), s:dir . '/cavim.toml')
 call cavim#config_set({'extras': {'author': 'tester'}, 'test_date': '2026-12-19'})
 call TEqual(cavim#extras#state('vim-vsnip'), 'loaded', 'vim-vsnip loaded')
 

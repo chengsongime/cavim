@@ -13,7 +13,7 @@ Cavim 在 Vim / gvim 里写和看 Verilog、SystemVerilog：例化和跨层次�
 
 1. 先 source EDA 环境脚本，进工程根目录，打开顶层文件： >
 	cavim src/top.sv
-2. 生成工程配置 lazyverilog.toml，写上 filelist 和顶层： >
+2. 生成工程配置 cavim.toml，写上 filelist 和顶层： >
 	:cvprojectnew
 3. 检查 filelist 里的文件是否都找到了： >
 	:cvproject

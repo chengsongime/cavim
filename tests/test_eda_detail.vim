@@ -55,7 +55,7 @@ call TEqual(popup_list(), [], 'leaving quickfix closes it')
 wincmd p
 doautocmd CursorMoved
 call TEqual(len(popup_list()), 1, 'setup: shown again')
-execute 'edit' fnameescape(TTestdata('eda_proj/lazyverilog.toml'))
+execute 'edit' fnameescape(TTestdata('eda_proj/cavim.toml'))
 call TEqual([&buftype, popup_list()], ['', []], 'a file opened in the window of the list closes it')
 copen
 " A location list filled behind the scenes makes no popup, which nothing would close.

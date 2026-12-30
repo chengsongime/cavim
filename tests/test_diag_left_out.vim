@@ -5,7 +5,7 @@ set nomore
 let s:dir = tempname()
 call mkdir(s:dir, 'p')
 call writefile(['[design]', 'vcode = "design.f"', '[compilation]', 'background_compilation = true',
-      \ '[lint.style]', 'enable = true', 'trailing_whitespace = true'], s:dir . '/lazyverilog.toml')
+      \ '[lint.style]', 'enable = true', 'trailing_whitespace = true'], s:dir . '/cavim.toml')
 call writefile(['w.sv'], s:dir . '/design.f')
 call writefile(['module w; '] + map(range(300), '"  wire sig_" . v:val . "; "')
       \ + ['  assign sig_0 = undeclared_thing;', 'endmodule'], s:dir . '/w.sv')

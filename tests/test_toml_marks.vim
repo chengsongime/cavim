@@ -1,9 +1,9 @@
-" What is wrong in a lazyverilog.toml is marked on its own line, not on line 1 where the
+" What is wrong in a cavim.toml is marked on its own line, not on line 1 where the
 " server puts all of it, each with its own text.
 execute 'source' fnameescape(expand('<sfile>:p:h') . '/lib.vim')
 set nomore columns=160
 let s:dir = resolve(TCopyFixture('rtltree'))
-let s:toml = s:dir . '/lazyverilog.toml'
+let s:toml = s:dir . '/cavim.toml'
 execute 'edit' fnameescape(s:dir . '/m_top.sv')
 call TTrue(TWaitForServer(), 'server ready')
 
@@ -41,7 +41,7 @@ let s:marks = s:marks(3)
 call TEqual(s:marks[1 :], [[s:n + 3, 0, 10, '[format].indnt_size: unknown key, ignored'], [s:n + 6, 0, 7, '[wrong]: unknown section, ignored']],
       \ 'each on its line')
 call TEqual(s:marks[0][0], 1, 'without a line: on the first')
-call TMatch(s:marks[0][3], '^lazyverilog\.toml value error(s):\n  \[format\]\.indent_size: expected [^\n]*$', 'and only that')
+call TMatch(s:marks[0][3], '^cavim\.toml value error(s):\n  \[format\]\.indent_size: expected [^\n]*$', 'and only that')
 
 " a line that cannot be read had its place before
 call s:save(s:good + ['', 'x = '])

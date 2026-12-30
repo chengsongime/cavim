@@ -223,7 +223,7 @@ call win_gotoid(s:source)
 lclose
 " Listed in two projects: neither is the one that is meant.
 call mkdir(s:dir . '/other')
-call writefile(['[design]', 'vcode = "other.f"'], s:dir . '/other/lazyverilog.toml')
+call writefile(['[design]', 'vcode = "other.f"'], s:dir . '/other/cavim.toml')
 call writefile(['../top.sv', 'own.sv'], s:dir . '/other/other.f')
 call writefile(['module own (input logic a, output logic b); assign b = a; endmodule'], s:dir . '/other/own.sv')
 let s:both = win_getid()
@@ -233,7 +233,7 @@ call win_gotoid(s:both)
 CvDriver top.q
 call TMatch(s:said(), 'no elaborated design for top.q: this file belongs to several projects', 'a file of two projects')
 execute 'bwipeout' bufnr('other/own.sv')
-call delete(s:dir . '/other/lazyverilog.toml')
+call delete(s:dir . '/other/cavim.toml')
 CvRescan
 CvDriver top.q
 call TMatch(s:rows(), 'top\.q\[7:0\] <- top\.u_rx\.q', 'and of one again')

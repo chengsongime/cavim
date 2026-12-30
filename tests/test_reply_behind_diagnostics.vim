@@ -10,7 +10,7 @@ let s:shown = LspOptionsGet().maxDiagnostics
 call LspOptionsSet({'maxDiagnostics': 20000})
 let s:dir = tempname()
 call mkdir(s:dir, 'p')
-call writefile(['[lint.style]', 'enable = true', 'trailing_whitespace = true'], s:dir . '/lazyverilog.toml')
+call writefile(['[lint.style]', 'enable = true', 'trailing_whitespace = true'], s:dir . '/cavim.toml')
 call writefile(['module m;', '  wire a;', '  wire b = a;'] + map(range(12000), '"  wire sig_" . v:val . "; "')
       \ + ['endmodule'], s:dir . '/m.sv')
 execute 'edit' fnameescape(s:dir . '/m.sv')

@@ -37,9 +37,18 @@ Cavim 把 [LazyVerilog](https://github.com/lazyverilog/LazyVerilog) 的编辑器
 | `:lvupdate` 写进 RTL 的 `LV stale` 注释 | `CV stale`（已有的注释不改） |
 
 离线包里的服务端工具也可用 `cavim-lsp`、`cavim-fmt`、`cavim-lint`、`cavim-rtltree` 调用。不变的只有属于上游的
-`lazyverilog.toml`、`lazyverilog-*` 原程序名、服务端协议里的命令名，以及工程里的 `.cache/lazyverilog/`。
+`lazyverilog-*` 原程序名、服务端协议里的命令名，以及工程里的 `.cache/lazyverilog/`。
 
 新旧两份插件不要同时装，启动时会提示旧的那份在哪里。
+
+### 工程配置文件改名
+
+工程的配置文件现在叫 `cavim.toml`，以前叫 `lazyverilog.toml`。内容和写法没有变。
+
+- 已有的 `lazyverilog.toml` 照样读，不改名也能用。`:cvinfo` 里会写明用的是旧名字。
+- 要改名，打开这个工程的任意文件，运行 `:cvprojectnew`，确认即可；自己用 `mv` 或 `git mv` 改也一样。
+- 同一个目录里两个都有时，只读 `cavim.toml`。
+- 改名以后，旧版本的 Cavim 和 Neovim 版 LazyVerilog 找不到这个文件。还有同事用旧版本时，先不要改。
 
 ## 和自己的 Vim 插件一起用
 
@@ -91,7 +100,7 @@ Cavim 把 [LazyVerilog](https://github.com/lazyverilog/LazyVerilog) 的编辑器
   hover、签名帮助、文档符号、工作区符号、代码动作、inlay hints、折叠范围。
   服务端异常退出后，打开或重新读入（`:e!`）任一 Verilog 文件就会重新启动，已打开的 `.v`、`.sv` 文件全部重新接上，`:LspServer restart` 也一样。
 - `:cvformat`：整文件或选区格式化，调用服务端 `lazyverilog.format`。保存时经
-  `textDocument/willSaveWaitUntil` 按 `lazyverilog.toml` 的 `enable_format_on_save` 自动格式化。
+  `textDocument/willSaveWaitUntil` 按 `cavim.toml` 的 `enable_format_on_save` 自动格式化。
   没有格式化时会说明原因：服务端拒绝时给出行号（如第 3 行字符串没有结束引号），缓冲区不可修改，
   或缓冲区还没有文件名（先保存）。保存时服务端拒绝格式化、3 秒内没有回答，或按下 `<C-C>`，
   文件都按原样写盘（不做格式化和 AutoArg）并提示。
@@ -110,11 +119,11 @@ Cavim 把 [LazyVerilog](https://github.com/lazyverilog/LazyVerilog) 的编辑器
 - `:cvaction`：代码动作菜单，覆盖 AutoInst、AutoArg、AutoFunc（光标放在函数或任务名上）、AutoFF、AutoFF All、
   快速修复和模板片段。此处用不了的动作带 `(unavailable: 原因)`，选中不改文件。
   `Insert always_ff block`、`Insert always_comb block` 插在光标行上方；光标在另一个块或例化里面（包括它的 `end`）时插到它后面。
-- `` `ifdef ``：服务端只按工程的宏定义解析（`lazyverilog.toml` 的 `[design] define = [...]` 或
+- `` `ifdef ``：服务端只按工程的宏定义解析（`cavim.toml` 的 `[design] define = [...]` 或
   filelist 的 `+define+`），未定义宏下的端口、连线对它不可见。代码动作若会删掉 `` `ifdef``/`` `endif``
   行会先确认，默认取消。打字缩进把条件编译行放第 0 列，与 `:cvformat` 一致。
 - `:cvmacro` 显示当前宏调用和条件分支，`:cvmacrodef` 跳转到生效的定义。灰显采用服务端 slang 的预处理结果。
-- 打字缩进（回车、`=`、`gg=G`）的模块体缩进跟工程 `lazyverilog.toml` 的
+- 打字缩进（回车、`=`、`gg=G`）的模块体缩进跟工程 `cavim.toml` 的
   `[format] default_indent_level_inside_outmost_block` 一致（随包模板为 0，模块体从第 0 列开始；
   没有 toml 时缩一级）。每级空格数（'shiftwidth'、'softtabstop'）取 `[format] indent_size`；自己在 `~/.vimrc` 或
   文件的 modeline 里设过时以自己的为准。自己设 `b:systemverilog_indent_modules` 时以自己的为准。
@@ -123,7 +132,7 @@ Cavim 把 [LazyVerilog](https://github.com/lazyverilog/LazyVerilog) 的编辑器
   仍与 `:cvformat` 不同的是按括号后第一个字符对齐的长列表，`gg=G` 只缩一级。
 - 附带插件（离线包）：easy-align、vim-mark、signify、surround/repeat、vim-vsnip 代码模板、
   fzf + ripgrep，以及 Vim 内置 matchit/comment/cfilter/editorconfig。清单、按键和改过的问题见 `docs/EXTRAS.md`。
-- 格式对齐：由服务端格式器负责，配置项见 `testdata/format/lazyverilog.toml` 和上游
+- 格式对齐：由服务端格式器负责，配置项见 `testdata/format/cavim.toml` 和上游
   `lazyverilog.toml` 的 `[format.*]` 段（端口、变量、语句、例化、枚举、modport 对齐）。
 - 折行（随包模板，100 列）：超长的表达式先在运算符处换行（宏也算操作数），函数调用尽量保持完整，
   单独一行仍放不下才按参数折行；拼接里有放不下的调用时，先每个元素一行。只有名字的长拼接
@@ -161,7 +170,7 @@ etc/ripgreprc                     :Files / :Rg 的默认排除项
 scripts/extras/                   附带插件的版本锁定（pins.sh）和补丁
 scripts/fetch-extras.sh           取回附带插件到 build/extras（测试和打包都用）
 tests/                            无头 Vim 测试（每个 test_*.vim 一个 Vim 进程）
-testdata/                         测试夹具（离线包里是 testdata.tar.gz），每个目录自带 lazyverilog.toml 与 .f
+testdata/                         测试夹具（离线包里是 testdata.tar.gz），每个目录自带 cavim.toml 与 .f
 scripts/install.sh                依赖安装脚本
 scripts/run-tests.sh              测试入口（CV_VIM / CAVIM_LSP 可指定 vim 与服务端）
 scripts/el7/                      CentOS 7 离线包：devel rpm 清单、Vim 编译、打包、包内启动器
@@ -177,7 +186,7 @@ CentOS 7 上解压后运行 `./install.sh`，新开终端即可使用（命令�
 （从源码安装的用 `scripts/check-format-corpus.sh`，参数相同）：
 
 ```sh
-cavim-format-check ~/proj/rtl /tmp/fmtcheck ~/proj/lazyverilog.toml   # 第 3 个参数可省，用树里自己的 toml
+cavim-format-check ~/proj/rtl /tmp/fmtcheck ~/proj/cavim.toml   # 第 3 个参数可省，用树里自己的 toml
 less /tmp/fmtcheck/summary.txt          # 汇总；逐个问题在 report.txt，原件、格式化后的副本在 orig/ formatted/
 diff -r /tmp/fmtcheck/orig /tmp/fmtcheck/formatted | less
 ```
@@ -220,7 +229,7 @@ DejaVu Sans Mono 11）、中文文泉驿等宽微米黑、去掉工具栏、命�
 | `:cvlintbaseline` | 保存当前工程和配置的完整诊断，覆盖前确认 |
 | `:cvlintnew [new/existing/resolved/all]` | 与基线比较，默认仅列新增，也可看存量、已解决项或全部差异 |
 | `:cvlintreport` | 恢复最近一次增量检查的完整当前报告，不重新编译 |
-| `:cvlint` / `:cvlintall` | 当前文件 / 当前文件所在工程的 lint 结果（quickfix），按当前文本完整计算（语法、规则，以及展开整个设计才能发现的未声明名字、位宽、端口不匹配、缺少的模块），不等后台编译，后台编译关着时也一样。没有查到的部分在消息里说明原因：没有文件表、文件表里有文件不存在、`[design].top` 写错或没设而略去的几条、`[design].top` 之外的模块（如测试平台）里没有展开的 generate 块、只由这些模块例化的模块里没有查的重复驱动等。`:cvlintall` 只报这样的模块有几个；在那个文件里运行 `:cvlint` 就写明是哪个模块、哪一部分没有查（不止一个时只写前两个名字）；什么都没查时说 `nothing was checked`。启动后或修改后的第一次要展开整个设计，大工程要几秒，这时显示提示。在树窗口、quickfix 等不是 RTL 的窗口里运行时，检查最近用过的 RTL 窗口里的文件，没有这样的窗口时拒绝。`:cvlint` 对本文件 include 进来的文件只报条数，`:cvlintall` 列出。toml 有语法错误时不检查，直接报错误位置。源文件超过 `lint_all_confirm_files` 个时 LintAll 先确认。列表按重要性分三段：错误，可能影响功能的警告（编译器报的位宽、符号、连接，以及锁存器、缺 `default` 等规则），代码风格；每段内按文件和行号。文件里有语法错误且错误超过 20 条时，第一条语法错误排在列表最前并注明还有几条，该文件其余的错误可能由它引起，归为 `follow-on` 类放在列表最后（按 `f` 可单独看），一条不少。编译器的警告末尾带规则名，如 `[width-trunc]`；工程里不想看的，把名字写进 `lazyverilog.toml` 的 `[lint] nowarn = ["width-trunc"]`，保存后 lint 列表和文中标记都不再出现（也可写规则名如 `lint-style`、组名如 `conversion`、错误名如 `MissingTimeScale`，由命令行 `lazyverilog-lint` 列出；写错名字时有提示）。超过 1000 条时消息里先说有几条错误（按 `e` 只看错误），再列出各类别的条数（按 `f` 只看一类）。列表先显示前 3000 条，其余在空闲时补齐（二十万条约 2 秒） |
+| `:cvlint` / `:cvlintall` | 当前文件 / 当前文件所在工程的 lint 结果（quickfix），按当前文本完整计算（语法、规则，以及展开整个设计才能发现的未声明名字、位宽、端口不匹配、缺少的模块），不等后台编译，后台编译关着时也一样。没有查到的部分在消息里说明原因：没有文件表、文件表里有文件不存在、`[design].top` 写错或没设而略去的几条、`[design].top` 之外的模块（如测试平台）里没有展开的 generate 块、只由这些模块例化的模块里没有查的重复驱动等。`:cvlintall` 只报这样的模块有几个；在那个文件里运行 `:cvlint` 就写明是哪个模块、哪一部分没有查（不止一个时只写前两个名字）；什么都没查时说 `nothing was checked`。启动后或修改后的第一次要展开整个设计，大工程要几秒，这时显示提示。在树窗口、quickfix 等不是 RTL 的窗口里运行时，检查最近用过的 RTL 窗口里的文件，没有这样的窗口时拒绝。`:cvlint` 对本文件 include 进来的文件只报条数，`:cvlintall` 列出。toml 有语法错误时不检查，直接报错误位置。源文件超过 `lint_all_confirm_files` 个时 LintAll 先确认。列表按重要性分三段：错误，可能影响功能的警告（编译器报的位宽、符号、连接，以及锁存器、缺 `default` 等规则），代码风格；每段内按文件和行号。文件里有语法错误且错误超过 20 条时，第一条语法错误排在列表最前并注明还有几条，该文件其余的错误可能由它引起，归为 `follow-on` 类放在列表最后（按 `f` 可单独看），一条不少。编译器的警告末尾带规则名，如 `[width-trunc]`；工程里不想看的，把名字写进 `cavim.toml` 的 `[lint] nowarn = ["width-trunc"]`，保存后 lint 列表和文中标记都不再出现（也可写规则名如 `lint-style`、组名如 `conversion`、错误名如 `MissingTimeScale`，由命令行 `lazyverilog-lint` 列出；写错名字时有提示）。超过 1000 条时消息里先说有几条错误（按 `e` 只看错误），再列出各类别的条数（按 `f` 只看一类）。列表先显示前 3000 条，其余在空闲时补齐（二十万条约 2 秒） |
 | `:cvtree [align\|noalign]` | 正向模块层次树；在实例行按 `Y` 复制实例路径（如 `top.u_core.u_a`）。生成循环或实例数组里的一行对应多个实例，`Y`、`K` 会让你选一个，路径带生成块名和下标。`r` 刷新，工程文件被 git 等别的程序改过也会重新读取 |
 | `:cvtreeelab [align\|noalign]` | 按当前文件第一个模块展开硬件层次。只显示有效分支，`Y` 复制完整路径，回车跳转后 `:cvpath` 和 `:cvfav` 沿用该路径，`r` 重新展开。建议从设计顶层运行 |
 | `:cvproject [配置 [配置]]` | 查看工程配置的 top、嵌套文件表、宏和 include 及其来源、缺失项（“Check”是要处理的问题，“Notes (no errors)”只是说明，工具报错时才需要看）；给两个名字时比较差异。用 `:pclose` 或在窗口里按 `q` 关闭 |
@@ -259,17 +268,17 @@ DejaVu Sans Mono 11）、中文文泉驿等宽微米黑、去掉工具栏、命�
 | `:verditcl {cmd}` / `:verdiclose` | 给运行中的 Verdi 发 Tcl / 关闭 Verdi |
 | `:cvqf` | 从 Vim quickfix 历史按来源选 Lint、VCS 或 SpyGlass 报告。同一来源有多份时按新到旧选择 |
 | `:cvstop {VCS\|SpyGlass\|Verdi}` | 停止后台工具（`Verdi` 等同 `:verdiclose`），名字不分大小写 |
-| `:cvprojectrescan` | 重新读取被别的程序改过的工程文件、文件表和 `lazyverilog.toml`，并重扫隐式项目。窗口重新获得焦点、`:!` 命令结束或 Vim 发现已打开的文件变了时，会自动在后台检查；修改或保存 RTL 后的后台编译（`background_compilation = true`）读到变了的文件，实例和引用也随之更新 |
-| `:cvinfo` | 查看服务端状态（窗口按 `q` 关闭），当前工程的 `lazyverilog.toml` 有错误时一并列出；没有 `lazyverilog.toml` 时说明这一点，列出找到的 filelist，提示用 `:cvprojectnew` 生成（打开这样的工程的第一个文件时也提示一次）；`semantic` 一行说明语义诊断是编辑后自动做还是只在 `:cvlint`、`:cvlintall` 时做。服务端意外退出后显示 `stopped`，用 `:LspServer restart` 重新启动（不用重开 Vim） |
+| `:cvprojectrescan` | 重新读取被别的程序改过的工程文件、文件表和 `cavim.toml`，并重扫隐式项目。窗口重新获得焦点、`:!` 命令结束或 Vim 发现已打开的文件变了时，会自动在后台检查；修改或保存 RTL 后的后台编译（`background_compilation = true`）读到变了的文件，实例和引用也随之更新 |
+| `:cvinfo` | 查看服务端状态（窗口按 `q` 关闭），当前工程的 `cavim.toml` 有错误时一并列出；没有 `cavim.toml` 时说明这一点，列出找到的 filelist，提示用 `:cvprojectnew` 生成（打开这样的工程的第一个文件时也提示一次）；`semantic` 一行说明语义诊断是编辑后自动做还是只在 `:cvlint`、`:cvlintall` 时做。服务端意外退出后显示 `stopped`，用 `:LspServer restart` 重新启动（不用重开 Vim） |
 | `:cvinst [模块] [实例名]` | 不带参数时先列出工程里的模块供选择。在当前行（空行就地，和上下的代码之间各留一个空行；否则在下一行；光标在 `endmodule` 上时放到它前面；光标在端口表、另一个例化或 `always` 块里面时放到它后面）例化模块并由 AutoInst 填好全部端口，光标停在实例名；插入模式里 `<Tab>` 从实例名依次选中每个端口括号里的线名（`<S-Tab>` 到前面的参数值），直接打字替换，`<S-Tab>` 往回，最后一个端口之后停在 `);` 后面；模块名可 `<Tab>` 补全（工程里的全部模块），实例名默认 `U_<大写模块名>`（`inst_name`），不合 toml 的 `instance_pattern` 时取 `i_<模块名>` 或 `u_<模块名>`；本模块里别的实例写 `.clk_i,` 的端口也这样写。模块在当前配置未启用的 `` `ifdef `` 里时写明缺哪个宏和所在位置，工程里没有这个模块时说明，两种情况都不改文本。模块里位于 `` `ifdef `` 之下的端口照当前配置写，不带 `` `ifdef ``，提示列出哪些端口要手工放进哪个 `` `ifdef ``、哪些因宏关着没有写；对空的例化用 AutoInst 也一样。模块体里单独一行补全出模块名时同样展开（`inst_complete`），补全项显示端口数和所在文件。在行首输入模块或接口名的开头几个字母，工程里其他文件的模块也会列出；已 `import` 的包里的类型、枚举值、参数和函数在表达式里同样补全。`$` 后补全系统任务和函数，`` `ifdef``、`` `ifndef``、`` `elsif``、`` `undef`` 后只补全宏名；写完 `模块名 #(.` 就能补全参数名，不必先写实例名 |
 | `:cvpath` / `:cvpath!` | 复制光标所在模块的实例路径（文件里只有一个模块时光标在哪里都行；写了多个模块时按光标位置，不在模块里时会说明），带生成块名和数组下标。展开树中的 `top.source_gen[3].u_gw` 等路径会保留下标。从 `:cvtree` 跳进来的窗口直接用那一行的实例，那一行在生成循环里时第一次用到会让你选；窗口记住选择，实例改名或删除后重新询问，`:cvpath!` 随时重选；直接打开的、被多次例化的模块弹出菜单让你选。设了 `[design] top` 时只列该顶层下的实例，不在其中时说明并给出别处的路径 |
 | `:cvfav` / `:cvfavlist [过滤]` | 光标所在信号加入/移出收藏（按实例区分，也可以是生成块里的信号、结构体成员、子模块端口）；收藏列表里回车跳到源码、`Y` 复制 `路径.信号`、`d` 移除、`f` 过滤。按工程分开存放在 `~/.local/share/cavim/favorites/`，不改 RTL；行号变了按原行文字重新定位，找不到标 `[stale]`。收藏文件损坏时改名为 `.bad` 保留，不会被覆盖 |
 | `:cvseq 起点 终点 [步长]` | 当前行（或选中的几行）作模板，按序号复制并替换 `{i}`、`{i:02}`（补零到 2 位）；例：`U_FIFO_{i:02} (.rd_data(data[{i}]))` 上 `:cvseq 0 3`。降序、步长都行，一次 `u` 撤销 |
-| `:cvprojectnew [目录]` | 把随包的 `lazyverilog.toml` 模板（`templates/lazyverilog.toml`：默认的格式化配置（模块体顶格，class / interface / package 体内缩进一级，`always #5 clk = ~clk;` 这类短语句保持单行，函数调用和参数表超过 100 列折行；分行写的敏感列表、拼接、条件和 case 标签，合并后超过 100 列的保留原来的分行）、保存时不格式化、不在后台编译、常用 lint 规则（寄存器赋值要带 `#DLY`；`always @(...)` 不报警告，工程规定只用 `always_ff` / `always_comb` 时把 `no_raw_always` 改成 `true`，`tb/`、`tb_*.sv`、`*_tb.sv` 除外）、模块名大写）写到工程目录；不给目录时写到当前文件所在的 git/hg/svn 仓库根（否则当前目录），先确认，写完打开它。已有文件不覆盖；`[design] vcode` 填目录里或下一层的 `.f`，有几个时先选一个（列出各自的文件数，每个最多数到 200，filelist 很多时后面的不数）；路径从 filelist 自己的目录算起时同时写 `run_dir`。工程自己的源文件写法一致时按测得的值写排版（最多看 80 个文件，没有明显多数的保留默认值）：缩进宽度、模块体是否缩进、`end else` 是否同一行、`;` 前有无空格、连接括号里有无空格；测了哪些写在提示和文件的注释里。命名规则和 `#DLY` 始终按本工具的默认规范，不用时在 `[lint.naming]`、`[lint.statement]` 里关掉，文件里写着改哪一行。端口、信号的命名规则因项目而异，模板里只有注释示例，在这个文件的 `[lint.naming]` 里按项目规范填写。写完立即通知服务端，不用重启 Vim：filelist 的 include 目录、宏和 lint 规则马上对已打开的文件生效 |
+| `:cvprojectnew [目录]` | 把随包的 `cavim.toml` 模板（`templates/cavim.toml`：默认的格式化配置（模块体顶格，class / interface / package 体内缩进一级，`always #5 clk = ~clk;` 这类短语句保持单行，函数调用和参数表超过 100 列折行；分行写的敏感列表、拼接、条件和 case 标签，合并后超过 100 列的保留原来的分行）、保存时不格式化、不在后台编译、常用 lint 规则（寄存器赋值要带 `#DLY`；`always @(...)` 不报警告，工程规定只用 `always_ff` / `always_comb` 时把 `no_raw_always` 改成 `true`，`tb/`、`tb_*.sv`、`*_tb.sv` 除外）、模块名大写）写到工程目录；不给目录时写到当前文件所在的 git/hg/svn 仓库根（否则当前目录），先确认，写完打开它。已有文件不覆盖；工程用的还是旧名字 `lazyverilog.toml` 时，改为询问是否把它改名（见[工程配置文件改名](#工程配置文件改名)）；`[design] vcode` 填目录里或下一层的 `.f`，有几个时先选一个（列出各自的文件数，每个最多数到 200，filelist 很多时后面的不数）；路径从 filelist 自己的目录算起时同时写 `run_dir`。工程自己的源文件写法一致时按测得的值写排版（最多看 80 个文件，没有明显多数的保留默认值）：缩进宽度、模块体是否缩进、`end else` 是否同一行、`;` 前有无空格、连接括号里有无空格；测了哪些写在提示和文件的注释里。命名规则和 `#DLY` 始终按本工具的默认规范，不用时在 `[lint.naming]`、`[lint.statement]` 里关掉，文件里写着改哪一行。端口、信号的命名规则因项目而异，模板里只有注释示例，在这个文件的 `[lint.naming]` 里按项目规范填写。写完立即通知服务端，不用重启 Vim：filelist 的 include 目录、宏和 lint 规则马上对已打开的文件生效 |
 | `:cvrename [新名]` | 重命名光标处的符号，规则见“重命名” |
-| `:cvnew {rtl\|top\|tb\|pkg\|if} [文件]`、`:cvnew 文件` | 按种类生成新文件骨架（文件名没有扩展名时加 `.sv`；只写文件名时由名字决定种类：`x_pkg.sv`、`x_if.sv`、`tb_x.sv`，其余是 `rtl`）（[RTL 命名规范](RTL_STYLE.md)）：文件头（含修改记录）、按接口分组的端口（默认提供 `in_valid`、`in_ready`、`in_data`）、按功能块分区的横幅、`parameter DLY = 0.1;`。模块名 = 文件名转大写，标识符里不能有的字符换成 `_`，数字开头的加 `M_`（`my-fifo.sv` → `MY_FIFO`，`2port.sv` → `M_2PORT`）；工程的 `lazyverilog.toml` 另有规定时按它：名字符合 `module_pattern`（小写的工程写 `my_fifo`、`tb_x`），缩进按 `[format]`，`register_delay = false` 时不写 `#DLY` 和 `parameter DLY`；自己的模板原样使用。testbench 为 `TB_<名>`（去掉文件名的 `tb_` 前缀或 `_tb` 后缀），DUT 例化为 `U_DUT`。工程里有这个 DUT 时按它的真实端口填写：参数、信号声明、例化和输入初值，每个时钟域一个时钟（第二个起各有 `<时钟>_PERIOD`，与第一个没有固定相位）和一个复位；高有效的第一个复位用 `~rst_n` 接入，接口端口留 `TODO`；类型参数写成 `parameter type`，取工程里已有例化所用的包内类型，没有时用模块的默认值；包内类型的配置参数按名字写，例化用了别的配置时注释里写明；工程里没有时只写模块名和 `clk`、`rst_n`。在有模块的文件里直接 `:cvnew tb` 就为光标处的模块新建 `tb_<模块>.sv`，旁边有 `tb` 目录时放进去。FSDB 波形在 `` `ifdef FSDB_DUMP `` 里。给文件名时打开它（写法同 `:e`，可用 `$变量`、`~`、`%:h`、`\ `；新文件或空文件才填模板），填好的缓冲区算已修改，`:wa`、`ZZ` 会写盘；不给时作用于当前空缓冲区，缓冲区非空则拒绝。`.v` 只有 rtl/top/tb。新建空 `.sv`/`.v` 文件直接用 rtl 模板，`.svh`/`.vh` 用头文件模板；`:e 新文件` 只是打开，没有改动就不算已修改，直接退出不留下文件。`<Tab>` 依次填描述、模块名、第一个接口组、第一个功能块 |
+| `:cvnew {rtl\|top\|tb\|pkg\|if} [文件]`、`:cvnew 文件` | 按种类生成新文件骨架（文件名没有扩展名时加 `.sv`；只写文件名时由名字决定种类：`x_pkg.sv`、`x_if.sv`、`tb_x.sv`，其余是 `rtl`）（[RTL 命名规范](RTL_STYLE.md)）：文件头（含修改记录）、按接口分组的端口（默认提供 `in_valid`、`in_ready`、`in_data`）、按功能块分区的横幅、`parameter DLY = 0.1;`。模块名 = 文件名转大写，标识符里不能有的字符换成 `_`，数字开头的加 `M_`（`my-fifo.sv` → `MY_FIFO`，`2port.sv` → `M_2PORT`）；工程的 `cavim.toml` 另有规定时按它：名字符合 `module_pattern`（小写的工程写 `my_fifo`、`tb_x`），缩进按 `[format]`，`register_delay = false` 时不写 `#DLY` 和 `parameter DLY`；自己的模板原样使用。testbench 为 `TB_<名>`（去掉文件名的 `tb_` 前缀或 `_tb` 后缀），DUT 例化为 `U_DUT`。工程里有这个 DUT 时按它的真实端口填写：参数、信号声明、例化和输入初值，每个时钟域一个时钟（第二个起各有 `<时钟>_PERIOD`，与第一个没有固定相位）和一个复位；高有效的第一个复位用 `~rst_n` 接入，接口端口留 `TODO`；类型参数写成 `parameter type`，取工程里已有例化所用的包内类型，没有时用模块的默认值；包内类型的配置参数按名字写，例化用了别的配置时注释里写明；工程里没有时只写模块名和 `clk`、`rst_n`。在有模块的文件里直接 `:cvnew tb` 就为光标处的模块新建 `tb_<模块>.sv`，旁边有 `tb` 目录时放进去。FSDB 波形在 `` `ifdef FSDB_DUMP `` 里。给文件名时打开它（写法同 `:e`，可用 `$变量`、`~`、`%:h`、`\ `；新文件或空文件才填模板），填好的缓冲区算已修改，`:wa`、`ZZ` 会写盘；不给时作用于当前空缓冲区，缓冲区非空则拒绝。`.v` 只有 rtl/top/tb。新建空 `.sv`/`.v` 文件直接用 rtl 模板，`.svh`/`.vh` 用头文件模板；`:e 新文件` 只是打开，没有改动就不算已修改，直接退出不留下文件。`<Tab>` 依次填描述、模块名、第一个接口组、第一个功能块 |
 
-展开树按需编译当前工程的文件表、宏、头文件和已打开的缓冲区，关闭后台编译也能使用。请在 `lazyverilog.toml` 的 `[design]` 下设置 `define = ["DISABLE_SV_ASSERTION"]` 等工程宏，文件表中的 `+define+` 同样有效。标题中的 `[submodule defaults]` 表示以子模块为根，采用该模块的默认参数（设了 `[design] top` 时一并写出顶层，`whole tree: in CHIP_TOP`）。要看父实例的参数覆盖，请从设计顶层运行。未知模块、展开错误或遍历上限（500 万个实例、30 秒或 4 GB）可能导致缺项，树中会标出 `<incomplete>`，标题写 `[incomplete]`，命令行同时说明第一处原因；在这样的树里过滤，标题写 `N hits in an incomplete tree`，0 不代表设计里没有。查看源码中的所有分支请用 `:cvtree`。
+展开树按需编译当前工程的文件表、宏、头文件和已打开的缓冲区，关闭后台编译也能使用。请在 `cavim.toml` 的 `[design]` 下设置 `define = ["DISABLE_SV_ASSERTION"]` 等工程宏，文件表中的 `+define+` 同样有效。标题中的 `[submodule defaults]` 表示以子模块为根，采用该模块的默认参数（设了 `[design] top` 时一并写出顶层，`whole tree: in CHIP_TOP`）。要看父实例的参数覆盖，请从设计顶层运行。未知模块、展开错误或遍历上限（500 万个实例、30 秒或 4 GB）可能导致缺项，树中会标出 `<incomplete>`，标题写 `[incomplete]`，命令行同时说明第一处原因；在这样的树里过滤，标题写 `N hits in an incomplete tree`，0 不代表设计里没有。查看源码中的所有分支请用 `:cvtree`。
 
 **大工程实例树**（源码树、反向树和展开树）
 
@@ -281,7 +290,7 @@ SV 缓冲区默认映射（`g:cavim.mappings = 0` 可关闭）：
 
 | 键 | 动作 |
 |---|---|
-| `gd` | 跳转定义。经接口访问的结构体成员（`bus.data.uuid`）、modport、filelist 或 `lazyverilog.toml` 里定义的宏（跳到定义它的那一行）也可以；在灰色的非激活代码里跳到所在模块的声明，模块里没有声明时提示 `inactive code (`ifdef NAME)`。服务端 10 秒内没有回答时提示 `no answer from the server, try again` |
+| `gd` | 跳转定义。经接口访问的结构体成员（`bus.data.uuid`）、modport、filelist 或 `cavim.toml` 里定义的宏（跳到定义它的那一行）也可以；在灰色的非激活代码里跳到所在模块的声明，模块里没有声明时提示 `inactive code (`ifdef NAME)`。服务端 10 秒内没有回答时提示 `no answer from the server, try again` |
 | `gr` | 引用列表。光标在接口例化名或 modport 名上时，只列这个例化或 modport 的声明和使用 |
 | `K` | 在实例名、参数、端口或层次树行查看实例位宽，其他符号沿用 LSP hover。接口端口显示接口类型、modport 和数组维度，接口名显示它的 modport。树的根不是顶层时，按根模块的默认参数展开；默认参数下不存在的实例会说明原因 |
 | `<leader>rn` | 重命名（`:cvrename [新名]`，旧名 `:LspRename`），改动留在缓冲区，`:wall` 一起保存，`:cvundo` 在所有文件里一起撤销。规则见下文“重命名” |
@@ -322,7 +331,7 @@ SV 缓冲区默认映射（`g:cavim.mappings = 0` 可关闭）：
 
 **Demo**　打开 [chip_top.sv](../demo/rtl/chip_top.sv)。`in_valid` 和 `in_ready` 同时为高时接收一个字节。`cfg_mode` 在 FIFO 出队时选择直通、加一（1）或左移一位（2）。UART 每帧开始时采样 `cfg_div`，每位持续 `cfg_div + 1` 个时钟，`sts_busy` 表示 UART 正在发送。旧版合并的配置和状态端口已拆换，使用旧 Demo 的测试平台需要同步调整。
 
-**工程配置切换**　同一工程有多种构建方式（仿真、综合、FPGA、单元测试）时，在 `lazyverilog.toml` 里各写一段：
+**工程配置切换**　同一工程有多种构建方式（仿真、综合、FPGA、单元测试）时，在 `cavim.toml` 里各写一段：
 
 ```toml
 [design]
@@ -335,7 +344,7 @@ define = ["SYNTHESIS"]
 top = "chip_top"           # 同时作为 VCS、SpyGlass、Verdi 的 -top，优先于 [eda] 的 top
 ```
 
-- `:cvprojectswitch syn` 切换，省略名字时从菜单选，`:cvprojectswitch -`（或 `design`）回到只用 `[design]`。还没打开过 RTL 文件时（例如正在编辑 `lazyverilog.toml`）也能切换，只是不列差异，之后打开的文件直接用新配置。切换后列出 top、文件表、宏、include 目录和源文件的差异，并提示找不到的文件。编辑器诊断、跳转、层次树、Connect 立即改用新配置，已打开的层次树窗口标上 `[old profile, r: refresh]`，服务端读完新配置后自动换成新的层次（`:cvtreeelab` 的窗口要按 `r`），VCS、SpyGlass 和 Verdi 从下次运行起使用。已打开的 Verdi 属于旧配置时，`:verdi` 会先问是否重启。
+- `:cvprojectswitch syn` 切换，省略名字时从菜单选，`:cvprojectswitch -`（或 `design`）回到只用 `[design]`。还没打开过 RTL 文件时（例如正在编辑 `cavim.toml`）也能切换，只是不列差异，之后打开的文件直接用新配置。切换后列出 top、文件表、宏、include 目录和源文件的差异，并提示找不到的文件。编辑器诊断、跳转、层次树、Connect 立即改用新配置，已打开的层次树窗口标上 `[old profile, r: refresh]`，服务端读完新配置后自动换成新的层次（`:cvtreeelab` 的窗口要按 `r`），VCS、SpyGlass 和 Verdi 从下次运行起使用。已打开的 Verdi 属于旧配置时，`:verdi` 会先问是否重启。
 - `:cvproject` 查看当前配置，`:cvproject syn` 查看另一个但不切换，`:cvproject - syn` 比较两个。报告列出嵌套文件表、每个宏和 include 目录来自哪个文件、被覆盖的宏、缺失文件，以及编辑器不处理的工具选项（如 `-timescale`）。
 - 选择保存在 `<工程根>/.cache/lazyverilog/profile`，重启后仍有效，不修改 toml。同一工程开着的另一个编辑器在窗口获得焦点或切换文件时跟着切换，并给出提示。各配置的工具输出分开，放在 `<eda.workdir>/profile-<名字>/`。Lint 基线也按配置分开。
 - `run_dir` 写仿真运行目录。文件表里的路径相对运行目录时要写（`cd sim/work && vcs -f ../flist/sim.f`），`:vcs`、`:spyglass`、`:verdi` 会在那里以 `-f` 运行。没写时编辑器会根据文件位置推断并在 `:cvproject` 里提示，工具不会用推断的结果。
@@ -347,7 +356,7 @@ top = "chip_top"           # 同时作为 VCS、SpyGlass、Verdi 的 -top，优�
 
 **增量 Lint**　在工程源文件中执行 `:cvlintbaseline`。修改后运行 `:cvlintnew`，用 `:cvlintnew all` 查看新增、存量及已解决项。已解决项指向基线中的旧位置。`:cvlintnew`、`:cvlintchanged`、`:cvlintreport` 末尾可加 `functional`（功能）、`connection`（连接）、`width`（位宽）、`synthesis`（综合）、`style`（风格）或 `naming`（命名），例如 `:cvlintchanged lines width`。分类依据服务端规则前缀和消息关键词，保留原文。用 `:cn` 或 `:cc` 跳转。
 
-`:cvlintchanged` 需要系统 Git。先保存修改，再与 HEAD 比较，包含暂存、未暂存和未忽略的未跟踪文件。新文件按整文件处理，纯删除行没有当前行号。仅显示工程文件表内产生的诊断，RTL 不在 toml 目录下（`sim/lazyverilog.toml` 与 `rtl/` 并列）时同样按文件表算。其他三条命令无需 Git，可分析未保存的 RTL。基线按工程根目录、当前 profile 和 `lazyverilog.toml` 里影响诊断的设置（`[design]`、`[profile.*]`、`[lint*]`）隔离，改变这些设置后需重新建基线，注释、空行和其他段的改动不影响。文件表改动后仍与最近一次基线比较，消息里注明 `baseline of an older filelist`（只看 `vcode` 指定的那一份，`-f` 嵌套的文件表改动不注明）。相同文件、级别、规则和消息按出现次数配对。一处修改使它下面的各条都移动同样的行数，据此找出原有的各条，新增的一条报在它自己的行上；没有别的依据时取最近的。单纯移动行号不会算作新增。
+`:cvlintchanged` 需要系统 Git。先保存修改，再与 HEAD 比较，包含暂存、未暂存和未忽略的未跟踪文件。新文件按整文件处理，纯删除行没有当前行号。仅显示工程文件表内产生的诊断，RTL 不在 toml 目录下（`sim/cavim.toml` 与 `rtl/` 并列）时同样按文件表算。其他三条命令无需 Git，可分析未保存的 RTL。基线按工程根目录、当前 profile 和 `cavim.toml` 里影响诊断的设置（`[design]`、`[profile.*]`、`[lint*]`）隔离，改变这些设置后需重新建基线，注释、空行和其他段的改动不影响。文件表改动后仍与最近一次基线比较，消息里注明 `baseline of an older filelist`（只看 `vcode` 指定的那一份，`-f` 嵌套的文件表改动不注明）。相同文件、级别、规则和消息按出现次数配对。一处修改使它下面的各条都移动同样的行数，据此找出原有的各条，新增的一条报在它自己的行上；没有别的依据时取最近的。单纯移动行号不会算作新增。
 
 增量指报告筛选和差异对比。服务端仍按工程执行完整检查，每次请求都同步计算语义诊断，与后台编译是否打开无关。`:cvlintreport` 读取最近一次成功检查的快照，切换工程或配置后需重新检查。原有 `:cvlint`、`:cvlintall` 不依赖基线。文件表里有文件不存在时不能存基线，消息会给出文件名，`:cvlintall` 照常检查其余文件。
 
@@ -369,9 +378,9 @@ top = "chip_top"           # 同时作为 VCS、SpyGlass、Verdi 的 -top，优�
 
 设计里别处有错误（缺厂商单元、参数组合不合法等）不影响使用，预览会给出数量和第一条。父模块或两端端口表里的错误会阻止写入，并指明文件和行号。未知模块、缺 `` `timescale ``、先用后声明不阻止。
 
-父模块被例化多次时可以同层接线，改动对它的所有实例生效，预览写明数量和路径。每个实例里两端都要匹配，新线的位宽写法也要对所有实例成立（如 `[W-1:0]`），否则该字段算冲突。导出和跨层连接要加端口，仍要求模块只展开一次；否则提示写明办法：把 `lazyverilog.toml` 的 `[design] top` 临时改成该模块再执行，做完改回（此时位宽按该模块的默认参数算，预览里的数字要核对），或用 `:cvconnect` 逐个端口连。
+父模块被例化多次时可以同层接线，改动对它的所有实例生效，预览写明数量和路径。每个实例里两端都要匹配，新线的位宽写法也要对所有实例成立（如 `[W-1:0]`），否则该字段算冲突。导出和跨层连接要加端口，仍要求模块只展开一次；否则提示写明办法：把 `cavim.toml` 的 `[design] top` 临时改成该模块再执行，做完改回（此时位宽按该模块的默认参数算，预览里的数字要核对），或用 `:cvconnect` 逐个端口连。
 
-要求两端是直接子实例，使用具名或空端口表。支持标量和 `logic`/`reg` 压缩向量；多个压缩维（`logic [1:0][7:0]`）按数字范围写出并在预览里注明，`.v` 文件里不写。结构体、枚举等类型写 `type not supported`，两端类型真正不同才写 `type conflict`。位置连接、`.*`、展开不完整时拒绝写入。同一会话打开多个工程时，父文件须归属明确的工程，请核对 `lazyverilog.toml` 和文件表。展开和位宽只核对当前宏配置，切换配置后请重新检查。端口表里其他 `` `ifdef `` 分支中的内容也会读：端口在另一分支里已经连接，或某一端的连接全部写在 `` `ifdef `` 里（加逗号总有一种配置出错）时，该字段算冲突。后一种情况请先在 `` `ifdef `` 外写一个连接。每个分支里各有一个同名的完整例化，或某个空的 `.p()` 在别的分支里也有时，只能改到启用的那一个，所以同样算冲突（`` stands in another `ifdef branch too, connect each by hand ``），请在每个分支里手工连接。空的 `.p()` 只在一个分支里时写 `` stands only inside `ifdef X, delete it first ``，删掉它再运行就会写在各配置都有的位置。
+要求两端是直接子实例，使用具名或空端口表。支持标量和 `logic`/`reg` 压缩向量；多个压缩维（`logic [1:0][7:0]`）按数字范围写出并在预览里注明，`.v` 文件里不写。结构体、枚举等类型写 `type not supported`，两端类型真正不同才写 `type conflict`。位置连接、`.*`、展开不完整时拒绝写入。同一会话打开多个工程时，父文件须归属明确的工程，请核对 `cavim.toml` 和文件表。展开和位宽只核对当前宏配置，切换配置后请重新检查。端口表里其他 `` `ifdef `` 分支中的内容也会读：端口在另一分支里已经连接，或某一端的连接全部写在 `` `ifdef `` 里（加逗号总有一种配置出错）时，该字段算冲突。后一种情况请先在 `` `ifdef `` 外写一个连接。每个分支里各有一个同名的完整例化，或某个空的 `.p()` 在别的分支里也有时，只能改到启用的那一个，所以同样算冲突（`` stands in another `ifdef branch too, connect each by hand ``），请在每个分支里手工连接。空的 `.p()` 只在一个分支里时写 `` stands only inside `ifdef X, delete it first ``，删掉它再运行就会写在各配置都有的位置。
 
 同一个例化在各配置里、或者对综合来说写法不一样时，也不写这个字段，并说明原因，请手工连接：例化名和 `(` 之间有 `` `ifdef ``（`` has an `ifdef between its name and its list ``）；各分支里的模块不同（`` is another module in another `ifdef branch ``）；各分支给的参数不同，而不能证明这个字段的位宽或类型与这些参数无关（`` has other parameters in another `ifdef branch ``）；连接的括号里有 `` `ifdef ``（`` has an `ifdef inside its connection ``）；空的 `.p()`、已有的连接或整个例化在 `translate_off` 和 `translate_on` 之间（`stands between translate_off and translate_on`），而另一端不在里面；位宽用到的 `localparam` 在后面的另一个 `` `ifdef `` 里又声明一次（`` is declared in another `ifdef further down ``）。`:cvconnectexport` 和跨层连接对中间各层的例化也这样检查。参数按字段判断，能证明类型与不同的参数无关才连接：1 位、固定范围、`包名::名字`、各分支写法相同的参数，以及由这些得到的子模块 `localparam` 和 `typedef`。其余一律拒绝：`import` 进来的名字（请写成 `包名::名字`）、端口和线网名（`$bits(m_data_o)`）、枚举成员、函数、宏、带反斜杠的名字，以及找不到声明的名字。`` `ifdef `` 里的 `defparam` 也算参数不同。参数写法相同时，如果父模块文件里有 `` `ifdef ``（文件头的防重复包含不算），写法里的名字也要能证明在各配置里一样：在 `` `ifdef `` 之外只声明一次的 `localparam`、`parameter`、`typedef` 和宏，`包名::名字`，从总是有效的 `import` 或 `` `include `` 得来的名字（头文件里的 `` `ifdef `` 不看），以及在 `` `ifdef `` 之外只写一次、里面没有 `` `ifdef `` 的函数。线网和端口的 `$bits`、`type`，只有它在本模块里、`` `ifdef `` 之外、用一行声明一次，而且类型里的名字也都能证明时才算；层次路径（`u_cfg.CW`），接口参数，类里的常数，都不算能证明，也按参数不同处理；只有新线的位宽写的就是这个名字（`[W-1:0]`）时照常连接。子模块自己的参数或 `localparam` 在它的文件里按 `` `ifdef `` 有不同的声明、而端口位宽用到它时，同样拒绝，并写出它的名字（`` u_src has another DW in another `ifdef branch of its module ``）。各分支里的模块不同时，整个例化都不连接。
 
@@ -390,7 +399,7 @@ top = "chip_top"           # 同时作为 VCS、SpyGlass、Verdi 的 -top，优�
 - 一起改：宏名在 `` `ifdef `` / `` `ifndef `` / `` `elsif `` / `` `undef `` 和其他宏定义（含参数的默认值）里的用法；`bind` 到该模块的连接；`'{字段: 值}` 里的字段名、经 typedef、多级结构体或数组访问的字段，下标不限个数（`x[i][j].valid`、`x[i].hdr[k].len`，压缩、非压缩维都可以，下标之间可以换行或有注释）；接口端口（`bus_if.slv`）和 `virtual` 接口的类型名；经实例路径访问的信号（`u_core.u_chk.n`）和 `defparam`；经接口端口使用的类型（`typedef bus.data_t x`）；写在宏参数里的接口信号（`` `UNUSED_VAR (bus.valid) ``），包括经子模块接口端口或接口数组访问的；未启用的 `` `ifdef `` 分支里能确定归属的旧名（包括包里各分支都声明的同一个参数）；`endmodule : 名` 等结尾标签；按名调用函数或任务时的 `.参数(…)`；函数体内作为返回值使用的函数名（`f = …`、`f[0]`）；宏定义体里能确定归属的旧名：定义体直接写出模块名的例化里，该模块的端口和参数（`` `define FF(q, d) DFF u (.D(d), .Q(q)) ``），以及 `` `define `` 写在该模块内部、又只在该模块内使用的宏（`` `define RST rst_n `` … `` `undef RST ``，每处使用按它前面最近的 `` `define `` 判断）。宏参数展开后既是端口名又是信号名时（`` `CONN (clk) `` 展开为 `.clk (clk)`），把该调用写成展开后的连接（`.ck (clk)`）；参数还被拼接成别的名字时（`` `UNUSED_PARAM (W) `` 展开为 `localparam __W = W`），只有拼出的旧名（`__W`）在整个工程里没有别处使用、新名也没有被占用，才改该参数；参数同时放进字符串时（断言信息、`sync_set_reset "clr"` 之类的综合指令）照常修改，字符串随之改变。其余情况（展开后不是单独一个连接、各个 `` `ifdef `` 分支的定义不一致等）不改该参数，作为宏里要手工改的位置询问并列出。`.*` 连接会补成显式连接。在 module 里面 `` `include `` 的头文件里声明或使用的名字，所有包含它的文件一起改。端口只在某些 `` `ifdef `` 分支里声明时（例如 AXI 配置下是内部信号、AHB 配置下是端口），补上的连接写在同样的 `` `ifdef `` 里，两种配置都能编译；如果这个宏在工程里有 `` `undef ``、由声明端口的文件自己定义，或例化所在的文件从不判断它，就无法确定，此时只列出这一处（当前配置有该端口时照常补上并列出）。
 - 例化名：声明（各 `` `ifdef `` 分支的都改）、本模块里的用法，以及别的文件里确定通到这个实例的层次路径（testbench 的 `u_dut.U_FIFO.cnt`）。字符串、宏定义体、`bind` 和不能确定的路径列出来不改。SDC、Tcl 等脚本不检查，改名后的提示会说明。
 - 不动：拼写相同但不是同一个东西的名字，例如另一个包里的同名枚举值、与接口或模块同名的端口和实例、与类型同名的线、内层循环自己的 `i`。
-- 拒绝并说明原因：新名不是合法标识符或是关键字；新名在用到该符号的某个作用域里已经使用（两个信号会连成一个，或被内层的同名声明截走）；光标下不是名字、名字在当前配置未启用的 `` `ifdef `` 分支里或在宏定义体里，或找不到它的声明；光标处的名字不能确定是哪一个声明（写出两处位置，请从要改的那个声明处开始）；块标签和 modport 名（从声明处或任何一处使用都一样）；由宏、`bind` 或 include 的文件写出的实例；基类或派生类里有同名 `constraint` 的 `constraint`（一个会取代另一个）；`lazyverilog.toml` 里 `define` 定义的宏；由宏拼接出来的名字（如 ``` r_``n ```）；某处 `.*` 会因此把原本取默认值的端口接到同名信号上；几个模块包含同一个头文件，头文件里的这个名字在各模块里是各自声明的信号（写出另一处声明的位置）；类里的名字可能来自工程里找不到的基类；工程在 20 秒内还没有索引完（稍后再试）。
+- 拒绝并说明原因：新名不是合法标识符或是关键字；新名在用到该符号的某个作用域里已经使用（两个信号会连成一个，或被内层的同名声明截走）；光标下不是名字、名字在当前配置未启用的 `` `ifdef `` 分支里或在宏定义体里，或找不到它的声明；光标处的名字不能确定是哪一个声明（写出两处位置，请从要改的那个声明处开始）；块标签和 modport 名（从声明处或任何一处使用都一样）；由宏、`bind` 或 include 的文件写出的实例；基类或派生类里有同名 `constraint` 的 `constraint`（一个会取代另一个）；`cavim.toml` 里 `define` 定义的宏；由宏拼接出来的名字（如 ``` r_``n ```）；某处 `.*` 会因此把原本取默认值的端口接到同名信号上；几个模块包含同一个头文件，头文件里的这个名字在各模块里是各自声明的信号（写出另一处声明的位置）；类里的名字可能来自工程里找不到的基类；工程在 20 秒内还没有索引完（稍后再试）。
 - 只列出、不改：其他宏定义体和宏参数默认值里的旧名（宏定义在头文件里或模块之前，或者别处也在用），以及不能确定归属的旧名：基类不在工程里（例如没有列入 UVM）的类里与外面 module / package 同名的名字、宏参数里 `x.valid` 的 `x` 查不到类型、`x` 的类型是 `parameter type`（各处例化可以给不同的类型）、经类句柄多级访问或函数返回值直接取的字段（`h.q[0].len`、`f(x).len`）、赋给数组元素的多层 `'{字段: 值}` 里的字段名。改之前就在预览窗口列出（`文件:行: 原文`）并询问（`3 places may use the old name and stay as they are; rename anyway?`），`y` 继续，回车取消，取消时不改任何文件；改完后再列一次，同时放进标题为 `Cavim Rename` 的 quickfix 列表（`:cfirst`、`:cn` 逐个跳转，原来的列表用 `:colder` 找回），需要逐个查看。当前文件的排在最前，最多列 200 处，最后一行写明还有多少处没有列出。
 - 要改到宏定义体，或有旧名留在宏定义体里要手工改时，先询问，写明数量和第一处（`Rename changes 1 macro body (def.vh:6)`、`1 place in a macro (def.vh:9) must be changed by hand`；不能确定是否影响编译时写 `may need a change by hand`）。按 `y` 继续，回车取消，取消时不改任何文件。留下的旧名没有手工改掉之前，工程可能编译不过。
 
@@ -420,13 +429,13 @@ top = "chip_top"           # 同时作为 VCS、SpyGlass、Verdi 的 -top，优�
 
 追踪读取服务端已同步的未保存内容。`[REG]` 表示时序边界，`[seen]` 表示环路或路径汇合，`[candidate]` 表示复杂表达式或控制依赖，不一定真的相关。先列输入方向的行（`IN`），再列输出方向（`OUT`）；前者超过十行时，标题和消息写明从第几行起是 `OUT`（`OUT from row 40`，用 `:40ll` 直接跳到那一行）。`case (1'b1)` 的选择信号写在分支上，同样算控制依赖。老写法 `always @(...)` 里没有在每个分支都赋值的信号是锁存器，也标 `[REG]`；写了 `full_case` 或 `unique`/`priority` 的 `case` 不算。没有源码的模块（SRAM 宏、厂商单元）按连接列出，写明 `module XXX not found`；方向未知，没有其他驱动时才当作驱动。`[partial]` 表示经过的实例有展开错误、缺少模块，或达到追踪上限（向前、向后各 4,096 条边，提示会说明截断了哪一侧）。结构体成员和数组元素只列出涉及它的赋值，两侧的成员名写在后面（`x.data <- y.data  assign to .uuid from .uuid`）。各行共同的上级实例路径超过 40 个字符时只写在标题里（`names below backend_slice`），行内是其下的相对路径。向量成员的位选按整个成员追踪；下标是信号时列出所有可能的元素。拼接里固定为常量的位列为 `<- constant 4'b0`；没有驱动的位报告 `no matching edges`；下标超出声明范围时报错并给出范围。几个嵌套条件用 `&&` 连接，含 `||` 或 `?:` 的条件加括号。门级原语、任务和函数的输出参数视为依赖全部输入；其内部以及任意动态下标无法保证精确到位。
 
-**条件编译**　保存 `lazyverilog.toml` 或（嵌套的）文件表可更新宏配置。`[design].define` 优先于文件表的同名 `+define+`，文件表里同名定义取首次出现的值。源码及已同步头文件的修改不必先保存。宏展开按预处理后的 token 显示，空格可能和源码不同。嵌套实参宏可以查看定义，请在外层宏名上查看最终展开。
+**条件编译**　保存 `cavim.toml` 或（嵌套的）文件表可更新宏配置。`[design].define` 优先于文件表的同名 `+define+`，文件表里同名定义取首次出现的值。源码及已同步头文件的修改不必先保存。宏展开按预处理后的 token 显示，空格可能和源码不同。嵌套实参宏可以查看定义，请在外层宏名上查看最终展开。
 
 **文件名和编码**　工程路径和文件名可以含中文、空格和 `+ ( ) @ # %` 等字符，也可以经符号链接打开。`:saveas`、`:file`、新建缓冲区首次 `:w 文件名` 之后，诊断和命令立即对应新文件名。没有打开的文件由服务端按 Vim 的 `fileencodings` 依次尝试解码（支持 `ucs-bom`、`utf-8`、`gb18030` / `gbk` / `cp936`、`latin1`，其他名称跳过），重命名、引用、Connect、CvUpdate 和撤销在 GBK 工程里的位置与内容和 Vim 中一致，保存仍用文件原来的编码。离线包已设好 `fileencodings`。自己的 `~/.vimrc` 若改了它，GBK 工程要保留 `gb18030`，并放在 `latin1` 之前。服务端启动时读取这个选项，之后再改需重启服务端（`:LspServer restart`）。命令行工具 `cavim-fmt` / `cavim-lint` 不转换编码，列号按文件字节计。
 
 AutoWire、Connect、Interface 等操作在写入前检查整组编辑。若会改动非活动块，或无法核实条件文件的当前文本，则整组停止。`:cvinst` 和补全展开也先检查插入点。原有代码动作删除条件指令时仍需单独确认。保存时的自动修改若会删除条件指令，则放弃该修改、照原样保存并提示。显式 `:cvformat` 继续格式化整个选定范围。
 
-配置（`g:cavim` 字典，可在 vimrc 里设置，或调 `cavim#config_set({...})`）。`eda.*` 里跟工程有关的几项建议写在工程的 `lazyverilog.toml`，见[工程的 EDA 选项](#工程的-eda-选项)：
+配置（`g:cavim` 字典，可在 vimrc 里设置，或调 `cavim#config_set({...})`）。`eda.*` 里跟工程有关的几项建议写在工程的 `cavim.toml`，见[工程的 EDA 选项](#工程的-eda-选项)：
 
 | 键 | 默认 | 说明 |
 |---|---|---|
@@ -450,16 +459,16 @@ AutoWire、Connect、Interface 等操作在写入前检查整组编辑。若会�
 | `favorites_dir` | `''` | `:cvfav` 收藏存放目录，空则 `$XDG_DATA_HOME`（默认 `~/.local/share`）`/cavim/favorites` |
 | `lint_baseline_dir` | `''` | 基线存储目录，默认 `$XDG_DATA_HOME/cavim/lint`，未设置 XDG 时放在 `~/.local/share` 下 |
 | `qf_context` | `3` | quickfix 按 `p` 预览时，目标行上、下各显示多少行源码（0–50） |
-| `lint_all_confirm_files` | `2000` | 工程（`lazyverilog.toml` 所在目录，否则版本库根）的源文件超过这个数时 `:cvlintall` 先确认；`0` 不确认 |
+| `lint_all_confirm_files` | `2000` | 工程（`cavim.toml` 所在目录，否则版本库根）的源文件超过这个数时 `:cvlintall` 先确认；`0` 不确认 |
 | `rtltree.align` | `0` | 树默认对齐 |
 | `rtltree.depth` | `1` | 大树首次显示的子层数，`1` 为根及直接子实例。`0` 关闭分层和分页，完整加载可能耗时很长。无论多大，一次最多 200,000 行，其余显示为 `[+N]`，可继续展开。要用离线包里的服务端 |
-| `rtltree.path` | `project` | `project`（相对工程根，即 `lazyverilog.toml` 所在目录；工程外显示 `~/…` 或完整路径）、`cwd`、`tail`、`absolute` |
-| `rtltree.show_instance_name` / `show_file` | 服务端配置 | 覆盖 `lazyverilog.toml` 的 `[rtltree]`。展开树始终显示实例名和下标 |
+| `rtltree.path` | `project` | `project`（相对工程根，即 `cavim.toml` 所在目录；工程外显示 `~/…` 或完整路径）、`cwd`、`tail`、`absolute` |
+| `rtltree.show_instance_name` / `show_file` | 服务端配置 | 覆盖 `cavim.toml` 的 `[rtltree]`。展开树始终显示实例名和下标 |
 | `folding` | `1` | 用服务端折叠范围（打开时全部展开，`zM`/`za`/`zo` 照常用；`foldmethod` 显示为 `manual`，编辑时不重算） |
-| `root_markers` | `['.git','.hg','.svn']` | 无 `lazyverilog.toml` 时，以缓冲区所在仓库根为隐式项目（家目录及其上级不算） |
+| `root_markers` | `['.git','.hg','.svn']` | 无 `cavim.toml` 时，以缓冲区所在仓库根为隐式项目（家目录及其上级不算） |
 | `implicit_project` | `'auto'` | 传给服务端：`auto` / `workspace` / `off` |
 | `implicit_project_exclude` | `[]` | 隐式项目里跳过的目录（相对仓库根的 glob） |
-| `eda.filelist` | 空 | EDA 工具用的 `.f`；空则取 `lazyverilog.toml` 的 `[design] vcode`（`define` 也会带上） |
+| `eda.filelist` | 空 | EDA 工具用的 `.f`；空则取 `cavim.toml` 的 `[design] vcode`（`define` 也会带上） |
 | `eda.filelist_flag` | `'-F'` | `-F`：`.f` 内相对路径相对 `.f` 本身（与服务端一致）；`-f`：相对项目根 |
 | `eda.top` | 空 | 顶层模块（VCS `-top`、SpyGlass `top`、Verdi `-top`）。空则 VCS 和 Verdi 自动识别（设计之上通常还有 testbench），SpyGlass 用 `[design].top`，这样文件表里的 testbench 不参与综合和检查。对所有工程生效，单个工程写在它的 `[eda]`。只接受模块名、`库.单元`，或用空格、逗号、`+` 隔开的几个；含其他字符时工具不启动，并提示原因 |
 | `eda.workdir` | `<项目根>/.cache/lazyverilog/eda` | 工具输出目录。每次 VCS / SpyGlass 运行单独一个目录 `<工具>/runs/<运行号>/`：`run.json`（开始结束时间、配置、命令、各文件 mtime/大小/sha256、退出码、状态）、`stdout.log`、工具自己的日志或报告；quickfix 标题带运行号。本次没生成日志时只显示本次的输出，不会读旧日志；VCS 失败但日志里没有 `Error-[...]` 时（C 模型编译不过、链接失败），列出 gcc 和链接器的报错以及日志最后 30 行；取不到 license 时第一行就写原因（VCS 只打印在屏幕输出里，不进日志）；日志说设计没有变化、没有重新编译时，给一条提醒，`:vcs` 自己每次都重新编译；超过 40 列的路径在 quickfix 里只显示末尾几级；工具退出码不为 0 时摘要带 `(exit N)`；弹窗（fzf 等）开着时运行结束，quickfix 等弹窗关闭后再打开；启动失败也会替换旧列表；停止后重跑，旧运行的结果不再显示。旧运行目录不自动删除 |
@@ -487,7 +496,7 @@ AutoWire、Connect、Interface 等操作在写入前检查整组编辑。若会�
 
 ### 格式、AutoInst、AutoFF 选项
 
-写在工程根目录的 `lazyverilog.toml`，保存后下一次 `:cvformat` 就生效。"默认"是没写这一行时的值，"模板"是 `:cvprojectnew` 写入的值（空着表示模板没写；缩进、`end else` 等几项按工程现有代码测得时以文件里的为准）。段名写成 `[format.instance]` 这样，一段只能写一次。
+写在工程根目录的 `cavim.toml`，保存后下一次 `:cvformat` 就生效。"默认"是没写这一行时的值，"模板"是 `:cvprojectnew` 写入的值（空着表示模板没写；缩进、`end else` 等几项按工程现有代码测得时以文件里的为准）。段名写成 `[format.instance]` 这样，一段只能写一次。
 
 | 选项 | 默认 | 模板 | 作用 |
 |---|---|---|---|
@@ -570,7 +579,7 @@ AutoWire、Connect、Interface 等操作在写入前检查整组编辑。若会�
 
 ### 工程的 EDA 选项
 
-跟工程有关的工具选项写在 `lazyverilog.toml` 的 `[eda]` 段，随工程走，`~/.vimrc` 不用改：
+跟工程有关的工具选项写在 `cavim.toml` 的 `[eda]` 段，随工程走，`~/.vimrc` 不用改：
 
 ```toml
 [eda]
@@ -600,9 +609,9 @@ chip_top = "/tb_top/U_DUT"
 ### 将信号加入 Verdi 波形
 
 1. 在 RTL 工程里执行 `:verdi -ssf sim/wave.fsdb`。若 Verdi 已通过插件启动，再执行一次会在 nWave 里换开这份 FSDB。相对路径依次按 Vim 当前目录、工程根、Verdi 的运行目录去找，可以写 `~` 和 `$VAR`，找不到时立即提示。切换工程时先 `:verdiclose` 再启动，不用等旧的退出，`:verdi` 会等。
-2. 如果 RTL 顶层 `TOP` 在测试平台中的实例是 `tb.dut`，在 `lazyverilog.toml` 里写 `[eda.wave_scope]`，下一行 `TOP = "/tb/dut"`，保存后生效。只替换顶层，保留后面的大小写、生成块和数组下标。
+2. 如果 RTL 顶层 `TOP` 在测试平台中的实例是 `tb.dut`，在 `cavim.toml` 里写 `[eda.wave_scope]`，下一行 `TOP = "/tb/dut"`，保存后生效。只替换顶层，保留后面的大小写、生成块和数组下标。
 3. 光标放在信号名上执行 `:cvwave`，也可输入 `:cvwave data`。从 `:cvtreeelab` 跳入源码会沿用该窗口的实例。直接打开复用模块时从展开后的路径中选择，成功后记住选择。这个模块所在的层次缺了东西时（比如 IO 单元不在文件表里），列表标题写明原因，只有一个实例也会问；与它无关的模块展开失败没有影响。要指定其他实例，用 `:cvwave TOP.lanes[2].U_LEAF.data[3]`。
-   - 文件表里还有没被仿真的模块时，在 `lazyverilog.toml` 写 `[design] top = "TOP"`，列表里就只剩真正在波形里的实例。
+   - 文件表里还有没被仿真的模块时，在 `cavim.toml` 写 `[design] top = "TOP"`，列表里就只剩真正在波形里的实例。
    - 光标在结构体成员上加该成员（`bus.key[1].q` 停在 `key` 上是 `bus.key[1]`，停在 `bus` 上是整个结构体）。在多次展开的生成块里会问是哪一次。
    - 波形里要有结构体和数组，转储时要写选项：`$fsdbDumpvars(0, tb, "+struct", "+packedmda");`（`:cvnew tb` 的模板已写好）。`"+all"` 还会转储存储器，文件会大很多。
 4. 核对消息中的完整波形路径和数据库。工具检查活动 nWave 的作用域、信号及数值下标。作用域不匹配、信号未转储或位号越界时停止，不按同名后缀猜测。仅支持普通标识符及常量位选、范围选择，不求值动态下标。检查不到 FSDB 是否来自当前 RTL 版本，请自行核对仿真批次。

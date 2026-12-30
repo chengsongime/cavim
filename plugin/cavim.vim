@@ -78,7 +78,7 @@ augroup cavim
         \ | call cavim#preproc#filelist(expand('<afile>:p')) | endif
   autocmd User LspAttached call cavim#lsp#remember_server()
   autocmd FocusGained,ShellCmdPost * call cavim#lsp#refresh_files_soon()
-  autocmd FileChangedShellPost *.sv,*.svh,*.v,*.vh,*.vi,*.vinc,*.vlib,*.f,*.vf,lazyverilog.toml call cavim#lsp#refresh_files_soon()
+  autocmd FileChangedShellPost *.sv,*.svh,*.v,*.vh,*.vi,*.vinc,*.vlib,*.f,*.vf,cavim.toml,lazyverilog.toml call cavim#lsp#refresh_files_soon()
   autocmd User FugitiveChanged call cavim#lsp#refresh_files_soon()
   autocmd User LspDiagsUpdated call cavim#inlay#on_diags() | call cavim#diagline#updated() | call cavim#ui#status_changed()
   autocmd InsertLeave *.sv,*.svh,*.v,*.vh call cavim#diagline#insert_left()
@@ -90,13 +90,13 @@ augroup cavim
   autocmd FileType verilog,systemverilog call cavim#attach_buffer()
   autocmd BufEnter *.sv,*.svh,*.v,*.vh call cavim#tree#sync()
   autocmd BufEnter,FocusGained *.sv,*.svh,*.v,*.vh call cavim#profile#check()
-  autocmd TextChanged,BufEnter,InsertLeave *.sv,*.svh,*.v,*.vh call cavim#inlay#schedule(bufnr('%'))
+  autocmd TextChanged,BufEnter,InsertLeave *.sv,*.svh,*.v,*.vh call cavim#inlay#changed(bufnr('%'))
   autocmd BufWinEnter *.sv,*.svh,*.v,*.vh
         \ if index(cavim#config().filetypes, &filetype) >= 0
         \ | call cavim#fold#setup_window() | endif
   autocmd BufWritePre *.sv,*.svh,*.v,*.vh call cavim#on_will_save()
   autocmd CompleteDone *.sv,*.svh,*.v,*.vh call cavim#inst#complete_done()
-  autocmd BufWritePost lazyverilog.toml call cavim#config_changed(expand('<afile>:p'))
+  autocmd BufWritePost cavim.toml,lazyverilog.toml call cavim#config_changed(expand('<afile>:p'))
   autocmd VimEnter * call s:start_hint()
 augroup END
 

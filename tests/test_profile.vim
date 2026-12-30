@@ -1,10 +1,10 @@
 " Project profiles: :CvProfile lays [profile.NAME] of
-" lazyverilog.toml over [design] for the server and for VCS, SpyGlass and
+" cavim.toml over [design] for the server and for VCS, SpyGlass and
 " Verdi alike; :CvProject shows where each part comes from.
 execute 'source' fnameescape(expand('<sfile>:p:h') . '/lib.vim')
 set nomore columns=200
 let s:dir = TCopyFixture('profile')
-let s:toml = s:dir . '/lazyverilog.toml'
+let s:toml = s:dir . '/cavim.toml'
 let s:sel = s:dir . '/.cache/lazyverilog/profile'
 let s:toml_before = readfile(s:toml)
 
@@ -51,7 +51,7 @@ call TEqual(bufwinid(cavim#ui#find_buffer('CavimPreview')), -1, ':pclose does')
 CvProject syn
 call s:has('  syn.f', 'filelist')
 call s:has('    -F ip/ip.f', 'nested filelist, indented')
-call s:has('  WIDTH=16   <- lazyverilog.toml', 'macro of the profile')
+call s:has('  WIDTH=16   <- cavim.toml', 'macro of the profile')
 call s:has('  WIDTH=4   <- syn.f   (not used, defined above)', 'macro that loses')
 call s:has('  FAST   <- syn.f', 'macro of the filelist')
 call s:has('  ip/inc   <- ip/ip.f', 'include directory of the nested list')
@@ -77,7 +77,7 @@ call TTrue(index(s:shown(), 'Notes (no errors)') < match(s:shown(), '^  -f ip/ip
 " ---- :CvProfile switches everything --------------------------------------------------
 CvProfile syn
 call TEqual(readfile(s:sel), ['syn'], 'selection written')
-call TEqual(readfile(s:toml), s:toml_before, 'lazyverilog.toml untouched')
+call TEqual(readfile(s:toml), s:toml_before, 'cavim.toml untouched')
 call s:has('filelist: sim.f -> syn.f', 'switch shows the difference')
 call s:has('  source not found: rtl/lost.sv   <- syn.f', 'and what is missing')
 call TEqual(s:ports(['i_data:16', 'i_scan:1', 'o_data:16']), ['i_data:16', 'i_scan:1', 'o_data:16'],
@@ -125,7 +125,7 @@ CvProfile broken
 call TEqual(cavim#profile#selected(s:dir), 'unit', 'a profile without files needs a yes')
 CvProfile nosuch
 call TEqual(cavim#profile#selected(s:dir), 'unit', 'unknown name: unchanged')
-call TMatch(execute('messages'), 'no \[profile.nosuch\] in lazyverilog.toml (there are: broken, syn, unit; - for \[design\] alone)', 'unknown name: said so')
+call TMatch(execute('messages'), 'no \[profile.nosuch\] in cavim.toml (there are: broken, syn, unit; - for \[design\] alone)', 'unknown name: said so')
 let g:cavim.test_selects = [-1]
 CvProfile
 call TEqual(cavim#profile#selected(s:dir), 'unit', 'cancelled menu: unchanged')

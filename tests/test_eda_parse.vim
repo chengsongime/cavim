@@ -1,14 +1,14 @@
-" EDA integration, tool-independent parts: lazyverilog.toml reading, command
+" EDA integration, tool-independent parts: cavim.toml reading, command
 " construction, and the VCS-log / SpyGlass-report parsers on output in
 " the form of VCS and SpyGlass (testdata/eda_logs).
 execute 'source' fnameescape(expand('<sfile>:p:h') . '/lib.vim')
 
-" --- lazyverilog.toml -------------------------------------------------------
+" --- cavim.toml -------------------------------------------------------
 let s:dir = TCopyFixture('eda_proj')
-let s:d = cavim#eda#read_design(s:dir . '/lazyverilog.toml')
+let s:d = cavim#eda#read_design(s:dir . '/cavim.toml')
 call TEqual(s:d.vcode, 'rtl/design.f', 'vcode string (trailing comment ignored)')
 call TEqual(s:d.define, ['SYNTHESIS', 'WIDTH=8'], 'multi-line define array')
-let s:i = cavim#eda#read_design(s:dir . '/inline/lazyverilog.toml')
+let s:i = cavim#eda#read_design(s:dir . '/inline/cavim.toml')
 call TEqual(s:i.vcode, ['+incdir+inc', '../rtl/m_leaf.sv', '../rtl/m_top.sv'], 'inline vcode array, both quote styles')
 
 let s:p = cavim#eda#project(s:dir . '/rtl/m_top.sv')
@@ -29,13 +29,13 @@ let s:pi = cavim#eda#project(s:l . '/x.sv')
 call TEqual(readfile(s:pi.filelist), ['+define+A=1', '+incdir+' . s:l . '/inc+/abs/inc', '-v ' . s:l . '/lib/cell.v',
       \ '-y ' . s:l . '/lib', '-sverilog ' . s:l . '/rtl/m1.sv -timescale 1ns/1ps', '$RTL/m2.sv', '/abs/m3.sv',
       \ '-f ' . s:l . '/sub.f'], 'every path below the toml, nothing out of a comment')
-call TEqual(cavim#eda#read_design(s:l . '/lazyverilog.toml').top, 'm1', 'the lines after the array are read')
-call writefile(['[design]', 'vcode = ["a.sv # old/b.sv", "# c.sv", "d.sv // old/e.sv"]'], s:l . '/lazyverilog.toml.new')
-call rename(s:l . '/lazyverilog.toml.new', s:l . '/lazyverilog.toml')
+call TEqual(cavim#eda#read_design(s:l . '/cavim.toml').top, 'm1', 'the lines after the array are read')
+call writefile(['[design]', 'vcode = ["a.sv # old/b.sv", "# c.sv", "d.sv // old/e.sv"]'], s:l . '/cavim.toml.new')
+call rename(s:l . '/cavim.toml.new', s:l . '/cavim.toml')
 call TEqual(filter(readfile(cavim#eda#project(s:l . '/x.sv').filelist), '!empty(v:val)'),
       \ [s:l . '/a.sv', s:l . '/d.sv // old/e.sv'], 'a comment in an entry')
 
-call TMatch(get(cavim#eda#project('/'), 'error', ''), 'no lazyverilog.toml', 'no toml: clear error')
+call TMatch(get(cavim#eda#project('/'), 'error', ''), 'no cavim.toml', 'no toml: clear error')
 
 let s:cmd = cavim#eda#vcs_command(s:p, ['+vcs+lic+wait'])
 call TEqual(s:cmd[0 : 4], ['vcs', '-full64', '-sverilog', '+lint=all,noNS', '-timescale=1ns/1ps'], 'vcs default args (rule 4: #DLY = 100 ps in RTL without `timescale)')

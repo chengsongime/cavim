@@ -7,7 +7,7 @@ call mkdir(s:dir . '/rtl', 'p')
 call writefile(['`ifndef CFG_H', '`define CFG_H', '`define DATA_W 16', '`ifdef FPGA', '`define SLOW 1', '`endif', '`endif'], s:dir . '/rtl/cfg.h')
 call writefile(['module top(input wire [`DATA_W-1:0] i_a, output wire [`DATA_W-1:0] o_a);', '    assign o_a = i_a;', 'endmodule'], s:dir . '/rtl/top.v')
 call writefile(['rtl/cfg.h', 'rtl/top.v'], s:dir . '/design.f')
-call writefile(['[design]', 'vcode = "design.f"', '[format]', 'enable_format_on_save = true'], s:dir . '/lazyverilog.toml')
+call writefile(['[design]', 'vcode = "design.f"', '[format]', 'enable_format_on_save = true'], s:dir . '/cavim.toml')
 execute 'cd' fnameescape(s:dir)
 let s:licence = ['/*Copyright 2021 Someone', '#not code', '`define NOR_THIS 1', '*/', '', '// a line', '']
 

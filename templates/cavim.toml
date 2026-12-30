@@ -1,4 +1,4 @@
-# lazyverilog.toml -- project settings for Cavim (written by :cvprojectnew).
+# cavim.toml -- project settings for Cavim (written by :cvprojectnew).
 # Every [format], [autoinst] and [autoff] option with its default: docs/MANUAL.md of Cavim.
 
 [design]

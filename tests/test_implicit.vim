@@ -1,4 +1,4 @@
-" Projects without lazyverilog.toml (server "implicit project").
+" Projects without cavim.toml (server "implicit project").
 "   CV_IMPLICIT_CASE=vcs  (default) fixture is a checkout (.git), Vim's cwd is
 "                         elsewhere: the checkout root must be the project.
 "   CV_IMPLICIT_CASE=sub  checkout, Vim started in a subdirectory of it: the
@@ -9,7 +9,7 @@ execute 'source' fnameescape(expand('<sfile>:p:h') . '/lib.vim')
 
 let s:case = get(g:, 'cv_implicit_case', empty($CV_IMPLICIT_CASE) ? 'vcs' : $CV_IMPLICIT_CASE)
 let s:dir = TCopyFixture('implicit')
-call TTrue(!filereadable(s:dir . '/lazyverilog.toml'), 'fixture has no lazyverilog.toml')
+call TTrue(!filereadable(s:dir . '/cavim.toml'), 'fixture has no cavim.toml')
 if s:case ==# 'vcs'
   call mkdir(s:dir . '/.git', 'p')
   call writefile(['ref: refs/heads/main'], s:dir . '/.git/HEAD')

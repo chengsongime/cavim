@@ -32,7 +32,7 @@ call TMatch(s:shown(), 'run in \+.*sim/work', 'tools run in run_dir')
 let s:p = cavim#eda#project()
 call TEqual([s:p.filelist_flag, s:p.run_dir, cavim#eda#cwd(s:p)], ['-f', s:dir . '/sim/work', s:dir . '/sim/work'], 'project')
 let s:files = sort(map(keys(cavim#eda#project_files(s:p).files), 'v:val[len(s:dir) + 1 :]'))
-call TEqual(s:files, ['lazyverilog.toml', 'rtl/config.h', 'rtl/top.v', 'sim/cfg/flist/rtl.f', 'sim/cfg/flist/sim.f', 'sim/tb/tb.v'],
+call TEqual(s:files, ['cavim.toml', 'rtl/config.h', 'rtl/top.v', 'sim/cfg/flist/rtl.f', 'sim/cfg/flist/sim.f', 'sim/tb/tb.v'],
       \ 'files the unsaved-changes check knows; none from the comment')
 if TTool('vcs')
   Vcs

@@ -66,7 +66,7 @@ call TEqual(split(join(readfile(s:base . '/words', 'b'), "\r"), "\n", 1)[:-2]->m
 " The project's directory is hostile to Tcl too.
 let s:dir = s:base . '/p {1 [exit 3] $x'
 call mkdir(s:dir)
-for s:name in ['rtl', 'sim', 'lazyverilog.toml', 'verdi.tcl']
+for s:name in ['rtl', 'sim', 'cavim.toml', 'verdi.tcl']
   call rename(s:base . '/' . s:name, s:dir . '/' . s:name)
 endfor
 let s:exe = s:base . '/verdi'

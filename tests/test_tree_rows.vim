@@ -5,7 +5,7 @@ execute 'source' fnameescape(expand('<sfile>:p:h') . '/lib.vim')
 set nomore columns=170
 let s:dir = tempname()
 call mkdir(s:dir, 'p')
-call writefile(['[design]', 'vcode = "design.f"', '[rtltree]', 'show_file = true'], s:dir . '/lazyverilog.toml')
+call writefile(['[design]', 'vcode = "design.f"', '[rtltree]', 'show_file = true'], s:dir . '/cavim.toml')
 call writefile(['top.sv'], s:dir . '/design.f')
 call writefile(['module top;'] + map(range(60), 'printf("bank u_%03d ();", v:val)') + ['endmodule',
       \ 'module bank;', 'leaf u_a ();', 'mid u_m ();', 'leaf leaf ();', 'endmodule',

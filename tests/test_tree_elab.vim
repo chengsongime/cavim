@@ -57,12 +57,12 @@ execute 'edit' fnameescape(s:dir . '/bank.sv')
 RtlTreeElab
 call TMatch(getbufline(s:tb, 1)[0], 'submodule defaults', 'relative root explicit')
 call TEqual(s:paths(), ['bank', 'bank.bypass.u_idle'], 'standalone parameter defaults')
-" With a top in lazyverilog.toml the title says where the whole tree is.
-let s:toml = readfile(s:dir . '/lazyverilog.toml')
-call writefile(insert(copy(s:toml), 'top = "top"', 1), s:dir . '/lazyverilog.toml')
+" With a top in cavim.toml the title says where the whole tree is.
+let s:toml = readfile(s:dir . '/cavim.toml')
+call writefile(insert(copy(s:toml), 'top = "top"', 1), s:dir . '/cavim.toml')
 RtlTreeElab
 call TMatch(getbufline(s:tb, 1)[0], '^RtlTreeElab \[submodule defaults; whole tree: in top\] (', 'where the whole tree is')
-call writefile(s:toml, s:dir . '/lazyverilog.toml')
+call writefile(s:toml, s:dir . '/cavim.toml')
 execute 'edit' fnameescape(s:dir . '/top.sv')
 RtlTreeElab
 call cavim#config_set({'test_selects': [], 'test_inputs': ['unused'], 'test_confirms': []})

@@ -56,7 +56,7 @@ function! s:sum(dir) abort
 endfunction
 
 " ---- clean run ---------------------------------------------------------------
-let s:src = s:tree({'rtl/m.sv': s:sample, 'lazyverilog.toml': ['[format]']})
+let s:src = s:tree({'rtl/m.sv': s:sample, 'cavim.toml': ['[format]']})
 let [s:rc, s:out, s:rep] = s:run(s:src, s:base . '/w-ok', 'ok')
 call TEqual(s:rc, 0, 'whitespace-only formatter: exit 0')
 call TMatch(s:out, 'tokens changed: *0', 'summary lists the token check')
@@ -73,7 +73,7 @@ let s:outside = s:tree({'real.sv': s:sample, 'real.toml': ['[format]', 'indent_s
 let s:src = s:tree({'rtl/own.sv': s:sample})
 call system(printf('ln -s %s %s && ln -s %s %s', shellescape(s:outside . '/real.sv'),
       \ shellescape(s:src . '/rtl/linked.sv'), shellescape(s:outside . '/real.toml'),
-      \ shellescape(s:src . '/lazyverilog.toml')))
+      \ shellescape(s:src . '/cavim.toml')))
 let s:cfg = s:base . '/given.toml'
 call writefile(['[format]', 'indent_size = 4'], s:cfg)
 let s:before = [s:sum(s:src), s:sum(s:outside)]
@@ -82,7 +82,7 @@ call TEqual(s:rc, 0, 'links: exit 0')
 call TMatch(s:out, 'files: 2 ', 'links: the linked file is checked too')
 call TEqual([s:sum(s:src), s:sum(s:outside)], s:before, 'links: source and link targets unchanged')
 call TEqual(readfile(s:outside . '/real.toml'), ['[format]', 'indent_size = 2'], 'links: linked config not overwritten')
-call TEqual(readfile(s:base . '/w-links/formatted/lazyverilog.toml'), readfile(s:cfg), 'links: given config used in the copy')
+call TEqual(readfile(s:base . '/w-links/formatted/cavim.toml'), readfile(s:cfg), 'links: given config used in the copy')
 call TEqual(system('find ' . shellescape(s:base . '/w-links') . ' -type l | wc -l') + 0, 0, 'links: copies hold no links')
 
 " ---- links to nothing that are not sources (real trees have them): skipped and
@@ -177,7 +177,7 @@ if empty(s:real)
   call TNote('real formatter not found: skipped')
 else
   let s:src = s:tree({'m_bad.sv': readfile(s:base . '/m_bad.sv'),
-        \ 'lazyverilog.toml': readfile(s:base . '/lazyverilog.toml'), 'sample.sv': s:sample})
+        \ 'cavim.toml': readfile(s:base . '/cavim.toml'), 'sample.sv': s:sample})
   let s:before = s:sum(s:src)
   let [s:rc, s:out, s:rep] = s:run(s:src, s:base . '/w-real', 'ok', '', s:real)
   call TEqual(s:rc, 0, 'real formatter: exit 0 (' . join(s:rep, ' | ') . ')')

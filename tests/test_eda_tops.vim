@@ -4,7 +4,7 @@
 execute 'source' fnameescape(expand('<sfile>:p:h') . '/lib.vim')
 set nomore hidden columns=200
 let s:dir = resolve(TCopyFixture('eda_tops'))
-let s:toml = s:dir . '/lazyverilog.toml'
+let s:toml = s:dir . '/cavim.toml'
 let s:text = readfile(s:toml)
 execute 'cd' fnameescape(s:dir)
 call writefile(['#!/bin/sh', 'for a in "$@"; do [ "$prev" = "-l" ] && log="$a"; [ "$prev" = "-o" ] && out="$a"; prev="$a"; done',
@@ -29,7 +29,7 @@ endfunction
 
 " ---- VCS without a top ----------------------------------------------------------
 let s:no_top = s:dir . '/logs/vcs_no_top.log'
-let s:hint = 'no top given: top = "..." in [eda] of lazyverilog.toml'
+let s:hint = 'no top given: top = "..." in [eda] of cavim.toml'
 let s:failed = 'VCS: 1 error(s), 0 warning(s), 0 info (exit 255)'
 call TEqual(s:run('Vcs', s:no_top, 255), s:failed . '; ' . s:hint, 'an error in the elaboration')
 VcsLog

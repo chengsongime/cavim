@@ -82,7 +82,7 @@ call TEqual(map(cavim#codeaction#dropped_directives(s:edit), 'v:val[1]'), ['`end
 set noignorecase
 undo
 
-" ---- the macro defined in lazyverilog.toml: the port is visible --------------
+" ---- the macro defined in cavim.toml: the port is visible --------------
 let s:dir2 = TCopyFixture('codeaction_ifdef_defined')
 execute 'cd' fnameescape(s:dir2)
 execute 'edit' s:dir2 . '/sub.sv'

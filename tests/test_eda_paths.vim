@@ -14,10 +14,10 @@ call TEqual(map(['${CV_EDA_ROOT}/a.sv', '$CV_EDA_ROOT/a.sv', 'x${CV_EDA_ROOT}y',
       \ '${CV_EDA_NOT_SET}/a', '$CV_EDA_NOT_SET/a', 'a$', '${open'], 'variables and ~; the rest as written')
 
 " ---- the toml: comments with quotes, brackets and apostrophes ------------------
-let s:d = cavim#eda#read_design(s:dir . '/lazyverilog.toml')
+let s:d = cavim#eda#read_design(s:dir . '/cavim.toml')
 call TEqual(s:d.define, ['SYN', 'W=8', 'NAME="a#b"'], 'no macro out of a comment, none lost')
 call TEqual([s:d.vcode, s:d.top], ['${CV_EDA_ROOT}/flist/files.f', 'top'], 'strings before a comment')
-let s:d = cavim#eda#read_design(s:dir . '/inline/lazyverilog.toml')
+let s:d = cavim#eda#read_design(s:dir . '/inline/cavim.toml')
 call TEqual(s:d.vcode, ['../rtl/top.sv', '../rtl/leaf.sv', '../lib/cell.sv'], 'inline filelist')
 call TEqual(s:d.define, ['SYN'], 'single line')
 
@@ -36,7 +36,7 @@ let s:shell = &shell
 let &shell = s:dir . '/no-shell'
 let s:pf = cavim#eda#project_files(s:p)
 let &shell = s:shell
-call TEqual(sort(keys(s:pf.files)), sort([s:dir . '/lazyverilog.toml', s:dir . '/flist/files.f', s:dir . '/rtl/top.sv',
+call TEqual(sort(keys(s:pf.files)), sort([s:dir . '/cavim.toml', s:dir . '/flist/files.f', s:dir . '/rtl/top.sv',
       \ s:dir . '/rtl/leaf.sv', s:dir . '/lib/cell.sv', s:dir . '/flist/${CV_EDA_NOT_SET}/absent.sv']), 'files of the project')
 call TEqual(s:pf.dirs, [s:dir . '/inc'], 'include directory')
 call setline(2, '  syntax error')
@@ -48,11 +48,11 @@ call TEqual(cavim#eda#last_precheck().unsaved, [s:dir . '/lib/cell.sv', s:dir . 
 " Only the entry is a pattern, not the name of the directory it is in.
 let s:odd = s:dir . '/p[1]'
 call mkdir(s:odd . '/rtl/sub.sv', 'p')
-call writefile(['[design]', 'vcode = "files.f"'], s:odd . '/lazyverilog.toml')
+call writefile(['[design]', 'vcode = "files.f"'], s:odd . '/cavim.toml')
 call writefile(['rtl/*.sv', 'rtl/t[0].sv', 'absent.sv'], s:odd . '/files.f')
 call writefile(['module a; endmodule'], s:odd . '/rtl/a.sv')
 call TEqual(sort(map(keys(cavim#eda#project_files(cavim#eda#project(s:odd . '/x.sv')).files), 'v:val[len(s:odd) + 1 :]')),
-      \ ['absent.sv', 'files.f', 'lazyverilog.toml', 'rtl/a.sv', 'rtl/t[0].sv'], 'patterns')
+      \ ['absent.sv', 'cavim.toml', 'files.f', 'rtl/a.sv', 'rtl/t[0].sv'], 'patterns')
 " Saved with the run, the filelist too: the record is of what was saved.
 execute 'edit' s:dir . '/flist/files.f'
 call append(0, '$CV_EDA_ROOT/rtl/top.sv')

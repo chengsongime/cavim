@@ -3,7 +3,7 @@ execute 'source' fnameescape(expand('<sfile>:p:h') . '/lib.vim')
 set nomore hidden columns=160 scrolloff=0
 let s:other = tempname()
 call mkdir(s:other, 'p')
-call writefile(['[design]', 'vcode = "design.f"'], s:other . '/lazyverilog.toml')
+call writefile(['[design]', 'vcode = "design.f"'], s:other . '/cavim.toml')
 call writefile(['other.sv'], s:other . '/design.f')
 call writefile(['module top; bank u_foreign(); endmodule',
       \ 'module bank; leaf u_wrong(); endmodule', 'module leaf; endmodule'], s:other . '/other.sv')
@@ -11,7 +11,7 @@ execute 'edit' fnameescape(s:other . '/other.sv')
 call TTrue(TWaitForServer() && cavim#lsp#wait_parsed(bufnr('%')), 'foreign project parsed')
 let s:dir = tempname()
 call mkdir(s:dir, 'p')
-call writefile(['[design]', 'vcode = "design.f"'], s:dir . '/lazyverilog.toml')
+call writefile(['[design]', 'vcode = "design.f"'], s:dir . '/cavim.toml')
 call writefile(['top.sv'], s:dir . '/design.f')
 let s:lines = ['module top;'] + map(range(160), 'printf("bank u_%03d ();", v:val)')
       \ + ['endmodule', 'module bank;', 'leaf u_a ();', 'leaf u_b ();', 'endmodule', 'module leaf;', 'endmodule']

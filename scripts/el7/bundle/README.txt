@@ -47,7 +47,7 @@ install.sh 会把命令目录写进 ~/.bashrc 和 ~/.cshrc（有 ~/.tcshrc 时�
 第一次用在自己的 RTL 工程上
 --------------------------
     source EDA环境脚本; cd 工程根目录; cavim 顶层文件
-    :cvprojectnew     生成 lazyverilog.toml，填上 vcode（filelist）和 top（顶层）
+    :cvprojectnew     生成 cavim.toml，填上 vcode（filelist）和 top（顶层）
     :cvproject        没有 Check 一节，就说明文件都找到了
     :cvlintall        检查整个工程；:cvtreeelab 看层次；:vcs 跑 VCS
 分步说明见 ~/.local/cavim/current/docs/QUICKSTART.md（安装前在解压目录的 docs/ 里）。
@@ -70,7 +70,7 @@ install.sh 会把命令目录写进 ~/.bashrc 和 ~/.cshrc（有 ~/.tcshrc 时�
 在 Vim 里
 --------
     :cv                         全部命令的菜单：输入文字过滤，回车执行
-    :cvformat  :'<,'>cvformat   格式化整文件 / 选区（保存时自动格式化见 lazyverilog.toml）
+    :cvformat  :'<,'>cvformat   格式化整文件 / 选区（保存时自动格式化见 cavim.toml）
     :cvlint  :cvlintall         诊断列表
     :cvtree  :cvtreereverse
     :cvinterface <inst> [<inst2>]   :cvconnect <m1> <m2>
@@ -104,7 +104,7 @@ install.sh 会把命令目录写进 ~/.bashrc 和 ~/.cshrc（有 ~/.tcshrc 时�
 EDA 工具（VCS / SpyGlass / Verdi）
 ---------------------------------
 先 source EDA 环境脚本，再启动 cavim（工具要在 PATH 里）。
-设计文件列表直接用 lazyverilog.toml 的 [design] vcode，不用另配。
+设计文件列表直接用 cavim.toml 的 [design] vcode，不用另配。
 
     :vcs                  后台跑 VCS 编译 + lint，跑完结果进 quickfix
     :vcslog 路径/vcs.log  读已有的 VCS 日志
@@ -117,7 +117,7 @@ EDA 工具（VCS / SpyGlass / Verdi）
 quickfix 里 :cnext / :cprev 逐条跳转，:copen 重新打开列表。
 Verdi 里点 "Edit Source"（外部编辑器）会把文件送回当前 gvim 并跳到该行。
 工具输出放在 <项目根>/.cache/lazyverilog/eda/。顶层模块、额外参数等写在工程的
-lazyverilog.toml 里，不用改 ~/.vimrc（全部选项见 ~/.local/cavim/current/docs/MANUAL.md）：
+cavim.toml 里，不用改 ~/.vimrc（全部选项见 ~/.local/cavim/current/docs/MANUAL.md）：
 
     [eda]
     top = "tb_top"                  # VCS、Verdi 的 -top；SpyGlass 先用 [design] 的 top
@@ -127,7 +127,7 @@ lazyverilog.toml 里，不用改 ~/.vimrc（全部选项见 ~/.local/cavim/curre
 
 项目配置
 --------
-在项目根目录放 lazyverilog.toml，最小写法：
+在项目根目录放 cavim.toml，最小写法：
 
     [design]
     vcode = "sim/filelist.f"        # 现有的 .f 直接用
@@ -145,7 +145,7 @@ lazyverilog.toml 里，不用改 ~/.vimrc（全部选项见 ~/.local/cavim/curre
   所以先 source 项目环境脚本，再启动 cavim。
 - 没有 toml 时服务端会自动索引文件所在的 git/svn/hg 仓库（家目录本身除外），
   不在仓库里就索引启动 gvim 的目录。超过 5000 个源文件会先询问。
-- 格式化选项见 lazyverilog.toml 的 [format] 段。
+- 格式化选项见 cavim.toml 的 [format] 段。
 
 从 lazyverilog-gvim 升级
 -----------------------

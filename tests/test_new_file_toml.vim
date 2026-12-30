@@ -1,4 +1,4 @@
-" A project whose lazyverilog.toml is not the house style: a new file, typed code and the
+" A project whose cavim.toml is not the house style: a new file, typed code and the
 " snippets take its indent, its names and its delay rule (testdata/new_file_toml), and
 " the project's own lint and :Format have nothing to say about a new file.  What a
 " project in the house style and one without a toml get is in test_templates.
@@ -59,10 +59,10 @@ endfunction
 let s:plain = s:snippet('snip.sv', 'fsm')
 call TEqual(filter(copy(s:plain), 'v:val =~# "DLY"'), [], 'fsm with register_delay = false: no #DLY')
 call TTrue(index(s:plain, '      cur_st <= IDLE;') > 0 && s:plain[1] =~# '^  typedef enum', 'two blanks: ' . string(s:plain[1:12]))
-let s:toml = readfile(s:dir . '/lazyverilog.toml')
+let s:toml = readfile(s:dir . '/cavim.toml')
 function! s:toml(from, to) abort
-  call writefile(map(copy(s:toml), 'substitute(v:val, a:from, a:to, "")'), s:dir . '/lazyverilog.toml')
-  call cavim#config_changed(s:dir . '/lazyverilog.toml')
+  call writefile(map(copy(s:toml), 'substitute(v:val, a:from, a:to, "")'), s:dir . '/cavim.toml')
+  call cavim#config_changed(s:dir . '/cavim.toml')
 endfunction
 call s:toml('^register_delay = false', 'register_delay = true')
 let s:delayed = s:snippet('snip.sv', 'fsm')

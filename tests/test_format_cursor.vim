@@ -6,7 +6,7 @@ execute 'source' fnameescape(expand('<sfile>:p:h') . '/lib.vim')
 set nomore lines=40 columns=120
 let s:dir = tempname()
 call mkdir(s:dir, 'p')
-call writefile(['[format]', 'enable_format_on_save = true'], s:dir . '/lazyverilog.toml')
+call writefile(['[format]', 'enable_format_on_save = true'], s:dir . '/cavim.toml')
 let s:text = ['module m(input clk);', 'wire   n;  // é']
       \ + map(range(60), '"sub  u" . v:val . " (.clk(clk),   .a(a" . v:val . "),.b(b), .q());"')
       \ + ['', '', '', 'assign   y=d;', 'always @(posedge clk) begin if(x) q<=a; else q<=0;   ', 'end', 'endmodule']

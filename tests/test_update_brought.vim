@@ -7,8 +7,8 @@ set nomore hidden noswapfile
 function! s:open(define) abort
   silent %bwipeout!
   let l:dir = TCopyFixture('port_brought')
-  let l:toml = map(readfile(l:dir . '/lazyverilog.toml'), 'v:val =~# "^define" ? "define = " . a:define : v:val')
-  call writefile(l:toml, l:dir . '/lazyverilog.toml')
+  let l:toml = map(readfile(l:dir . '/cavim.toml'), 'v:val =~# "^define" ? "define = " . a:define : v:val')
+  call writefile(l:toml, l:dir . '/cavim.toml')
   execute 'edit' fnameescape(l:dir . '/top.sv')
   call TTrue(TWaitForServer(), 'server ready')
   for l:i in range(100)

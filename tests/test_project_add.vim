@@ -7,7 +7,7 @@ for s:d in ['rtl', 'tb', 'ip', 'sim'] | call mkdir(s:dir . '/' . s:d, 'p') | end
 function! s:write(file, lines) abort
   call writefile(a:lines, s:dir . '/' . a:file)
 endfunction
-call s:write('lazyverilog.toml', ['[design]', 'vcode = "sim/all.f"', '[profile.tb]', 'vcode = "sim/tb.f"'])
+call s:write('cavim.toml', ['[design]', 'vcode = "sim/all.f"', '[profile.tb]', 'vcode = "sim/tb.f"'])
 let $CV_ADD_RTL = s:dir . '/rtl'
 call s:write('sim/all.f', ['+define+A', '-F ../ip/ip.f', '// the design', '  $CV_ADD_RTL/a_pkg.sv', '  $CV_ADD_RTL/a.sv // first',
       \ '../tb/x.sv', '+incdir+../inc'])
@@ -52,9 +52,9 @@ call s:write('rtl/more.sv', ['module MORE;', 'endmodule'])
 let s:all = readfile(s:dir . '/sim/all.f')
 call TMatch(s:add('rtl/more.sv'), 'has unsaved changes', 'a changed filelist')
 call TEqual(readfile(s:dir . '/sim/all.f'), s:all, 'is left alone')
-execute 'edit' fnameescape(s:dir . '/lazyverilog.toml')
+execute 'edit' fnameescape(s:dir . '/cavim.toml')
 call TMatch(execute('CvProjectAdd'), 'shows no \.sv or \.v file', 'no RTL')
 execute 'bwipeout!' fnameescape(s:dir . '/sim/all.f')
-call s:write('lazyverilog.toml', ['[design]', 'vcode = ["rtl/a.sv"]'])
-call TMatch(s:add('rtl/more.sv'), 'listed in lazyverilog.toml itself', 'an inline list')
+call s:write('cavim.toml', ['[design]', 'vcode = ["rtl/a.sv"]'])
+call TMatch(s:add('rtl/more.sv'), 'listed in cavim.toml itself', 'an inline list')
 call TDone('test_project_add')

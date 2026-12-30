@@ -1,10 +1,10 @@
 " The options of VCS, SpyGlass and Verdi that belong to a project come from [eda]
-" of its lazyverilog.toml: nothing of it has to be in the vimrc.
+" of its cavim.toml: nothing of it has to be in the vimrc.
 execute 'source' fnameescape(expand('<sfile>:p:h') . '/lib.vim')
 set nomore hidden columns=200
 let $CV_EDA_VIP = '/cad/vip'
 let s:dir = resolve(TCopyFixture('eda_toml'))
-let s:toml = s:dir . '/lazyverilog.toml'
+let s:toml = s:dir . '/cavim.toml'
 execute 'edit' s:dir . '/rtl/chip.sv'
 call TTrue(TWaitForServer(), 'ready')
 
@@ -76,7 +76,7 @@ call TEqual(cavim#eda#design_top(cavim#eda#project()), 'other', 'and for SpyGlas
 call cavim#config_set({'eda': {'top': ''}})
 CvProject
 let s:shown = join(getbufline(cavim#ui#find_buffer('CavimPreview'), 1, '$'), "\n")
-call TMatch(s:shown, 'top          (the tool finds it; top = "..." in \[eda\] of lazyverilog.toml names it); SpyGlass: CHIP', 'where to name it')
+call TMatch(s:shown, 'top          (the tool finds it; top = "..." in \[eda\] of cavim.toml names it); SpyGlass: CHIP', 'where to name it')
 
 " ---- :CvWave and the instances it offers --------------------------------------------------
 execute 'edit' s:dir . '/dsp/dsp.sv'

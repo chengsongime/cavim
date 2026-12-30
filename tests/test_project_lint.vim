@@ -72,7 +72,7 @@ endfor
 execute 'edit' fnameescape(s:dir . '/broken/a.sv')
 for s:c in ['Lint', 'LintAll', 'LintBaseline']
   call TEqual(s:run(s:c), [], s:c . ' lists nothing')
-  call TMatch(s:said, 'lazyverilog\.toml parse error at line 6', s:c . ' names the toml')
+  call TMatch(s:said, 'cavim\.toml parse error at line 6', s:c . ' names the toml')
   call TFalse(s:said =~# 'no violations', s:c . ' does not call it clean')
 endfor
 CvInfo

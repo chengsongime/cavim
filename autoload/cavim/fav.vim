@@ -5,7 +5,7 @@
 " f filter, q close.
 "
 " Kept in the user's data directory, one file per project root (the
-" lazyverilog.toml directory), never in the RTL: instance path, signal, file
+" cavim.toml directory), never in the RTL: instance path, signal, file
 " relative to the root, line and that line's text.  When the line moved the
 " favourite is found again by its text, then by a declaration of the signal;
 " when neither is there it is marked stale.

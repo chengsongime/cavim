@@ -16,7 +16,27 @@ function! cavim#inlay#enabled() abort
         \ && exists('*LspOptionsGet') && get(LspOptionsGet(), 'showInlayHints', 0)
 endfunction
 
-" TextChanged / BufEnter / InsertLeave: refresh when the text differs from the hinted one.
+" TextChanged / BufEnter / InsertLeave: at once, but what else comes before Vim is
+" idle only once more then: ":g/x/normal A..." leaves Insert mode on every line.
+" (The first at once, as a single change always was.)
+let s:again = {}
+function! cavim#inlay#changed(bnr) abort
+  if has_key(s:again, a:bnr)
+    let s:again[a:bnr] = 1
+    return
+  endif
+  let s:again[a:bnr] = 0
+  call timer_start(0, function('s:idle', [a:bnr]))
+  call cavim#inlay#schedule(a:bnr)
+endfunction
+
+function! s:idle(bnr, timer) abort
+  if remove(s:again, a:bnr)
+    call cavim#inlay#schedule(a:bnr)
+  endif
+endfunction
+
+" Refresh when the text differs from the hinted one.
 function! cavim#inlay#schedule(bnr) abort
   if !cavim#inlay#enabled()
     call s:stop(a:bnr)

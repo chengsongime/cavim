@@ -1,9 +1,9 @@
 " The lists say the code of the compiler's warnings, and [lint].nowarn in
-" lazyverilog.toml takes it.
+" cavim.toml takes it.
 execute 'source' fnameescape(expand('<sfile>:p:h') . '/lib.vim')
 set nomore columns=200
 let s:dir = TCopyFixture('lint_nowarn')
-let s:toml = s:dir . '/lazyverilog.toml'
+let s:toml = s:dir . '/cavim.toml'
 call cavim#config_set({'lint_baseline_dir': s:dir . '/.baseline'})
 
 function! s:run(command) abort

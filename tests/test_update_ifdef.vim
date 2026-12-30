@@ -9,8 +9,8 @@ set nomore hidden noswapfile
 function! s:open(define, ...) abort
   silent %bwipeout!
   let s:dir = TCopyFixture('port_ifdef')
-  let l:toml = map(readfile(s:dir . '/lazyverilog.toml'), 'v:val =~# "^define" ? "define = " . a:define : v:val')
-  call writefile(l:toml, s:dir . '/lazyverilog.toml')
+  let l:toml = map(readfile(s:dir . '/cavim.toml'), 'v:val =~# "^define" ? "define = " . a:define : v:val')
+  call writefile(l:toml, s:dir . '/cavim.toml')
   if a:0
     call writefile(readfile(s:dir . '/more.sv')[:3] + a:1 + ['endmodule'], s:dir . '/more.sv')
   endif

@@ -51,7 +51,7 @@ find src -name '*.v' -o -name '*.sv' | sort >> files.f
 :cvprojectnew
 ```
 
-按 `y` 确认；根目录和下一级目录里有好几个 `.f` 时，接着从列表里选一个。工程根目录下会多一个 `lazyverilog.toml`，并且已经打开。缩进宽度、模块体是否缩进按工程现有的代码填写，底部的提示写着测到了什么。
+按 `y` 确认；根目录和下一级目录里有好几个 `.f` 时，接着从列表里选一个。工程根目录下会多一个 `cavim.toml`，并且已经打开。缩进宽度、模块体是否缩进按工程现有的代码填写，底部的提示写着测到了什么。
 
 检查 `vcode`，再填上顶层模块名：
 
@@ -83,7 +83,7 @@ filelist 里的路径如果是相对仿真目录写的（平时要先 `cd sim/wo
 :cvlintall
 ```
 
-第一次的数量可能很吓人，这个例子有一千两百多条。大部分来自默认的编码规范（模块名大写、例化名以 `U_` 开头、寄存器赋值写 `#DLY`），不是代码有错。已有工程不按这套规范写，就在 `lazyverilog.toml` 里找到这三项，改成 `false`：
+第一次的数量可能很吓人，这个例子有一千两百多条。大部分来自默认的编码规范（模块名大写、例化名以 `U_` 开头、寄存器赋值写 `#DLY`），不是代码有错。已有工程不按这套规范写，就在 `cavim.toml` 里找到这三项，改成 `false`：
 
 ```toml
 [lint.style]
@@ -103,9 +103,9 @@ register_delay = false          # <= #DLY
 1. `:cvlintbaseline` 记下现在的全部问题，做一次。
 2. 以后用 `:cvlintnew`，只列新增的。
 
-改动 `lazyverilog.toml` 里 `[design]`、`[profile.*]` 或 `[lint*]` 的设置之后，要重新做一次 `:cvlintbaseline`。只改 filelist 不用。
+改动 `cavim.toml` 里 `[design]`、`[profile.*]` 或 `[lint*]` 的设置之后，要重新做一次 `:cvlintbaseline`。只改 filelist 不用。
 
-到这里配置就完成了，以后打开这个工程不用再做。`lazyverilog.toml` 和 `files.f` 可以提交到版本库，同事直接能用；`.cache/` 目录不要提交。
+到这里配置就完成了，以后打开这个工程不用再做。`cavim.toml` 和 `files.f` 可以提交到版本库，同事直接能用；`.cache/` 目录不要提交。
 
 ## 5 读代码
 
@@ -181,7 +181,7 @@ VCS: 7 error(s), 11 warning(s), 0 info (exit 255)
 
 列表的用法和 lint 一样，回车跳到出错的行。`:vcslog` 打开已有的 VCS 日志，自己的脚本跑出来的也可以：`:vcslog sim/vcs.log`。
 
-顶层默认由 VCS 和 Verdi 自己识别，SpyGlass 用 `[design]` 的 `top`。要指定顶层或改参数，写在同一个 `lazyverilog.toml` 里，不用动 `~/.vimrc`：
+顶层默认由 VCS 和 Verdi 自己识别，SpyGlass 用 `[design]` 的 `top`。要指定顶层或改参数，写在同一个 `cavim.toml` 里，不用动 `~/.vimrc`：
 
 ```toml
 [eda]
@@ -211,15 +211,15 @@ source 环境脚本 → cd 工程 → cavim 文件
 | `cavim: command not found` | 新开终端，或者 `source ~/.cshrc; rehash`（bash：`source ~/.bashrc`） |
 | `gcavim: command not found`，以前的版本能用 | 现在只有 `cavim` 一个命令，它打开 gvim。自己写的别名和脚本里的 `gcavim` 要改 |
 | `cavim: cannot open a window, …` | 在图形桌面（如 VNC）的终端里启动，或者用 `ssh -X` 登录 |
-| `no lazyverilog.toml: :cvprojectnew writes one; …` | 还没建工程配置，做第 3 步 |
+| `no cavim.toml: :cvprojectnew writes one; …` | 还没建工程配置，做第 3 步 |
 | `:cvproject` 里有 `Check` | 按提示补文件。环境变量没设的，退出 gvim，source 之后重新启动 |
-| `lazyverilog.toml parse error at line N` | 配置文件第 N 行写错了。`cannot redefine existing string 'top'` 是写了两个 `top`，删掉一个 |
+| `cavim.toml parse error at line N` | 配置文件第 N 行写错了。`cannot redefine existing string 'top'` 是写了两个 `top`，删掉一个 |
 | `the cursor is not inside a module` | 文件里有多个模块，光标不在任何一个里面，移到要用的模块里再运行 |
 | 大量文件找不到，但 VCS 能跑 | 路径是相对仿真目录写的，在 `[design]` 里加 `run_dir` |
 | `… set [design].top` | 填上顶层模块名 |
 | lint 有上千条 | 按第 4 步关掉不适用的规则 |
 | `no baseline for this project/configuration` | 还没有做过，或 `[design]`、`[lint*]` 的设置变过：运行 `:cvlintbaseline` |
-| `no top given: …` | VCS 把没有被例化的模块都当成了顶层：在 `lazyverilog.toml` 的 `[eda]` 里写 `top = "顶层模块名"` |
+| `no top given: …` | VCS 把没有被例化的模块都当成了顶层：在 `cavim.toml` 的 `[eda]` 里写 `top = "顶层模块名"` |
 | 找不到 `vcs`、`spyglass`、`verdi` | 退出 gvim，source EDA 环境脚本后，在同一个终端启动 |
 | VCS 没跑起来，看不出原因 | 看底部那行总结，再用 `:vcslog` 打开日志 |
 | 启动或界面不正常 | 在终端运行 `cavim-doctor` |

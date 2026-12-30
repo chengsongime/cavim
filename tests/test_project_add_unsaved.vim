@@ -4,7 +4,7 @@ execute 'source' fnameescape(expand('<sfile>:p:h') . '/lib.vim')
 set nomore hidden
 let s:dir = resolve(tempname())
 call mkdir(s:dir . '/rtl', 'p')
-call writefile(['[design]', 'vcode = "all.f"'], s:dir . '/lazyverilog.toml')
+call writefile(['[design]', 'vcode = "all.f"'], s:dir . '/cavim.toml')
 let s:list = ['rtl/a.sv', 'rtl/gone.sv']
 call writefile(s:list, s:dir . '/all.f')
 call writefile(['module A;', 'endmodule'], s:dir . '/rtl/a.sv')

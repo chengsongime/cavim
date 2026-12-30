@@ -5,7 +5,7 @@
 "
 " Answers are kept per project and item list until something could change
 " them: an edit in any loaded HDL buffer (its changedtick), a write, the
-" project's lazyverilog.toml changing (a config switch), or :CvProjectRescan.
+" project's cavim.toml changing (a config switch), or :CvProjectRescan.
 " cavim#index#stats() counts requests and answers from the cache.
 
 if exists('g:autoloaded_cavim_index')
@@ -215,5 +215,5 @@ endfunction
 
 augroup cavim_index
   autocmd!
-  autocmd BufWritePost,FileChangedShellPost *.sv,*.svh,*.v,*.vh,lazyverilog.toml call cavim#index#invalidate()
+  autocmd BufWritePost,FileChangedShellPost *.sv,*.svh,*.v,*.vh,cavim.toml,lazyverilog.toml call cavim#index#invalidate()
 augroup END

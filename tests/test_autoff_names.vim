@@ -16,11 +16,11 @@ function! s:said() abort
 endfunction
 
 call TEqual(s:run(), 0, 'nothing to insert')
-call TMatch(s:said(), 'for x/nxt_x, cur_st/nxt_st, x_d/x_q, r_x; others: \[autoff\] register_pattern in lazyverilog\.toml', 'the names it knows and the option')
+call TMatch(s:said(), 'for x/nxt_x, cur_st/nxt_st, x_d/x_q, r_x; others: \[autoff\] register_pattern in cavim\.toml', 'the names it knows and the option')
 call TTrue(strdisplaywidth(s:said()) <= 130, 'one line: ' . strdisplaywidth(s:said()))
 
 " ---- what the message says to write
-execute 'split' fnameescape(s:dir . '/lazyverilog.toml')
+execute 'split' fnameescape(s:dir . '/cavim.toml')
 call append('$', ['', '[autoff]', 'register_pattern = "_reg$"'])
 silent write
 close
@@ -38,7 +38,7 @@ call TEqual(s:run(), 0, 'once')
 call TMatch(s:said(), 'cur_st/nxt_st, /_reg\$/; others: \[autoff\] register_pattern', 'now with the pattern of the project')
 
 " ---- x_d, x_q
-execute 'edit' s:dir . '/lazyverilog.toml'
+execute 'edit' s:dir . '/cavim.toml'
 silent $delete _
 silent write
 call writefile(s:dq, s:dir . '/dq.sv')

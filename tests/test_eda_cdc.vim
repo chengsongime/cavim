@@ -1,5 +1,5 @@
 " SpyGlass CDC and RDC goals: the clocks come from a .sgdc beside
-" lazyverilog.toml; without one, one drafted from the top's ports is offered.
+" cavim.toml; without one, one drafted from the top's ports is offered.
 " Messages for the bits of one signal are one entry.
 execute 'source' fnameescape(expand('<sfile>:p:h') . '/lib.vim')
 
@@ -8,8 +8,8 @@ call TEqual(cavim#eda#complete_goal('rdc_', '', 0), ['rdc/rdc_verify_struct'], '
 call TEqual(getcompletion('SpyGlass lint/lint_rtl_', 'cmdline'), ['lint/lint_rtl_fast'], ':SpyGlass completes them')
 
 let s:dir = TCopyFixture('eda_proj')
-let s:toml = readfile(s:dir . '/lazyverilog.toml')
-call writefile(insert(s:toml, 'top = "m_top"', index(s:toml, '[design]') + 1), s:dir . '/lazyverilog.toml')
+let s:toml = readfile(s:dir . '/cavim.toml')
+call writefile(insert(s:toml, 'top = "m_top"', index(s:toml, '[design]') + 1), s:dir . '/cavim.toml')
 let s:rpt = s:dir . '/moresimple.rpt'
 let s:row = '%-9s%-20s%-12s%-12s%-20s%-8s%-6s%s'
 let s:head = call('printf', [s:row, 'ID', 'Rule', 'Alias', 'Severity', 'File', 'Line', 'Wt', 'Message'])

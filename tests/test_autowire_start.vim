@@ -16,7 +16,7 @@ endfor
 call writefile(['module kid (output logic [7:0] q, input logic d);', 'endmodule'], s:dir . '/rtl/kid.sv')
 call writefile(['module top;', '  kid u_kid (.q(kid_q), .d(1''b0));', 'endmodule'], s:dir . '/top.sv')
 call writefile(s:files + ['rtl/kid.sv', 'top.sv'], s:dir . '/filelist.f')
-call writefile(['[design]', 'vcode = "filelist.f"'], s:dir . '/lazyverilog.toml')
+call writefile(['[design]', 'vcode = "filelist.f"'], s:dir . '/cavim.toml')
 
 execute 'edit' fnameescape(s:dir . '/top.sv')
 call TTrue(TWaitForServer(), 'server ready')

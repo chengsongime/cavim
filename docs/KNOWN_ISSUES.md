@@ -56,7 +56,7 @@
 | 单独一行声明会写成 `logic [W-1:0] sync_q ;`，分号前多一个空格 | 没有绕法，不影响编译 |
 | 有些端口表的行尾注释没有对齐；很长的调用偶尔被折成阶梯状 | 选中后用 `ga` 手工对齐；或者用 `// verilog_format: off` 和 `// verilog_format: on` 包住这一段 |
 | 大文件上 `gg=G` 很慢 | 用 `:cvformat` |
-| 没有 `lazyverilog.toml` 时，打字缩进 4 格，`:cvformat` 缩进 2 格 | 用 `:cvprojectnew` 建一个配置文件 |
+| 没有 `cavim.toml` 时，打字缩进 4 格，`:cvformat` 缩进 2 格 | 用 `:cvprojectnew` 建一个配置文件 |
 | 层次路径的补全，到了别的文件里的 `generate` 块就停 | 手工写这一层，后面用 `:cvlint` 检查 |
 | 第一次打开一个大工程要几秒到十几秒建索引 | 每个工程一次，等它完成 |
 
@@ -111,4 +111,4 @@
 
 | 问题 | 绕法 |
 |---|---|
-| `lazyverilog.toml` 的 `[eda]` 里写的命令和参数，在你运行 `:vcs`、`:spyglass`、`:verdi` 时执行 | 别人给的工程，先看一遍这一段再运行 |
+| `cavim.toml` 的 `[eda]` 里写的命令和参数，在你运行 `:vcs`、`:spyglass`、`:verdi` 时执行 | 别人给的工程，先看一遍这一段再运行 |

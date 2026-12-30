@@ -648,7 +648,7 @@ function! s:drop(f, lead, start, end, comma, trim) abort
 endfunction
 
 " Follow an established group only when two simple mappings agree; else the name that
-" AutoInst gives (`output` of the lazyverilog.toml), else instance and port.  An
+" AutoInst gives (`output` of the cavim.toml), else instance and port.  An
 " instance i_timer has its mark in front and the port, expired_o, behind: neither
 " is part of a net's name.
 function! s:wire_name(inst, port) abort

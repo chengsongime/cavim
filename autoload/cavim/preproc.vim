@@ -132,7 +132,7 @@ endfunction
 
 function! s:predefine_location(target) abort
   let l:list = a:target.source =~# '^+define+ '
-  if !l:list && a:target.source !~# '^lazyverilog\.toml'
+  if !l:list && a:target.source !~# '^\%(cavim\|lazyverilog\)\.toml'
     return ['', 0]
   endif
   let l:file = l:list ? strpart(a:target.source, strlen('+define+ ')) : cavim#eda#find_toml(expand('%:p'))

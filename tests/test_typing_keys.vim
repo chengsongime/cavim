@@ -82,7 +82,7 @@ call TMatch(get(s:r.seen, 2, ''), '^kept', 'the result of a command stays')
 
 " An instance written by :CvInst: <Tab> selects the nets of its ports one by one, <S-Tab>
 " goes back, and the last <Tab> leaves the instance.
-call writefile(['[design]', 'vcode = "files.f"', '[format]', 'indent_size = 4', '[format.instance]', 'align = true'], s:dir . '/lazyverilog.toml')
+call writefile(['[design]', 'vcode = "files.f"', '[format]', 'indent_size = 4', '[format.instance]', 'align = true'], s:dir . '/cavim.toml')
 call writefile(['leaf.sv', 'inst.sv'], s:dir . '/files.f')
 call writefile(['module LEAF (', '    input  logic clk,', '    input  logic long_name,', '    output logic q', ');', '    assign q = clk;', 'endmodule'], s:dir . '/leaf.sv')
 let s:sel = 'mode() ==# "s" && line(".") == '
@@ -115,7 +115,7 @@ let s:r = s:drive('inst.sv', s:module, [
 call TEqual(map(s:r.text[5 : 8], 'substitute(v:val, "\\s\\+", " ", "g")'), [' LEAF U_B (', ' .clk (a),', ' .long_name (long_name),', ' .q (q )'], '<Tab> goes on after an edit above the instance')
 call TMatch(get(s:r.seen, 0, ''), '^\s*// two\s\+x$', 'a plain tab above it')
 " The parameters are stops too, and the blanks inside ( net ) stay.
-call writefile(['[design]', 'vcode = "files.f"', '[format]', 'indent_size = 4', '[format.instance]', 'space_inside_paren = true', '[autoinst]', 'parameters = "all"'], s:dir . '/lazyverilog.toml')
+call writefile(['[design]', 'vcode = "files.f"', '[format]', 'indent_size = 4', '[format.instance]', 'space_inside_paren = true', '[autoinst]', 'parameters = "all"'], s:dir . '/cavim.toml')
 call writefile(['module LEAF #(parameter W = f(1), parameter D = 8) (', '    input  logic clk,', '    output logic long_name', ');', 'endmodule'], s:dir . '/leaf.sv')
 let s:r = s:drive('inst.sv', s:module, [
       \ ['index(cavim#inst#modules(), "LEAF") >= 0', ":set sw=4 et sts=4\<CR>3G:CvInst LEAF U_A\<CR>"],

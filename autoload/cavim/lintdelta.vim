@@ -24,11 +24,11 @@ function! cavim#lintdelta#category(item) abort
 endfunction
 
 " What a baseline belongs to, hashed.  key: the project, the profile and what the
-" design and lint sections of lazyverilog.toml say, not their comments and
+" design and lint sections of cavim.toml say, not their comments and
 " layout.  filelist: its entries; a new design gets files all the time, so a
 " baseline of an older filelist is still the one to compare with.
 function! s:config(root) abort
-  let l:toml = a:root . '/lazyverilog.toml'
+  let l:toml = cavim#eda#toml_in(a:root)
   let l:parts = [a:root]
   let l:files = []
   if filereadable(l:toml)
@@ -57,7 +57,7 @@ endfunction
 
 " The key before it left out the comments: the whole text of both files.
 function! s:old_key(root) abort
-  let l:toml = a:root . '/lazyverilog.toml'
+  let l:toml = cavim#eda#toml_in(a:root)
   let l:parts = [a:root]
   if filereadable(l:toml)
     call add(l:parts, readfile(l:toml, 'b'))
@@ -372,7 +372,7 @@ function! s:collect(root, config, saved) abort
       endif
       continue
     endif
-    if l:b.name =~# '/lazyverilog\.toml$' || cavim#preproc#is_filelist(l:b.name) || (a:saved && index(cavim#config().extensions, fnamemodify(l:b.name, ':e')) >= 0)
+    if l:b.name =~# '/\%(cavim\|lazyverilog\)\.toml$' || cavim#preproc#is_filelist(l:b.name) || (a:saved && index(cavim#config().extensions, fnamemodify(l:b.name, ':e')) >= 0)
       throw 'Lint: save changes first: ' . l:b.name
     endif
     if cavim#lsp#is_attached(l:b.bufnr)

@@ -1,4 +1,4 @@
-" :CvToml in a project that had no lazyverilog.toml: the server takes the new
+" :CvToml in a project that had no cavim.toml: the server takes the new
 " config at once (filelist include dirs, so `DATA_W expands), not after a
 " restart.  writefile() fires no BufWritePost, so :CvToml reports it itself.
 execute 'source' fnameescape(expand('<sfile>:p:h') . '/lib.vim')
@@ -9,7 +9,7 @@ let s:dir = TCopyFixture('widths_include')
 let $LV_WIDTHS_ROOT = s:dir
 " Not in a repository: :CvToml writes to the current directory.
 execute 'cd' fnameescape(s:dir)
-call TFalse(filereadable(s:dir . '/lazyverilog.toml'), 'fixture starts without a config')
+call TFalse(filereadable(s:dir . '/cavim.toml'), 'fixture starts without a config')
 execute 'edit' fnameescape(s:dir . '/rtl/sys_top.v')
 call TTrue(TWaitForServer(), 'server ready')
 
@@ -30,10 +30,10 @@ call TEqual(s:din_bits(), 2, 'no config yet: macro width unresolved ([-1:0])')
 let g:cavim.test_confirms = [1]
 CvToml
 call TEqual(g:cavim.test_confirms, [], 'write confirmed')
-call TTrue(filereadable(s:dir . '/lazyverilog.toml'), 'config written')
-call TEqual(resolve(expand('%:p')), resolve(s:dir) . '/lazyverilog.toml', 'and opened')
+call TTrue(filereadable(s:dir . '/cavim.toml'), 'config written')
+call TEqual(resolve(expand('%:p')), resolve(s:dir) . '/cavim.toml', 'and opened')
 execute 'buffer' bufnr(s:dir . '/rtl/sys_top.v')
-call TMatch(join(readfile(s:dir . '/lazyverilog.toml'), "\n"), 'vcode = "sim/rtl.f"', 'filelist found')
+call TMatch(join(readfile(s:dir . '/cavim.toml'), "\n"), 'vcode = "sim/rtl.f"', 'filelist found')
 let s:bits = -1
 for s:i in range(100)
   let s:bits = s:din_bits()

@@ -31,7 +31,7 @@ call TEqual(cavim#index#stats().requests, 2, 'changedtick')
 write
 call cavim#index#get(s:uri, s:items)
 call TEqual(cavim#index#stats().requests, 3, 'save')
-let s:cfg = s:dir . '/lazyverilog.toml'
+let s:cfg = s:dir . '/cavim.toml'
 for s:n in [1, 2]
   call writefile(['# profile ' . s:n], s:cfg, 'a')
   call cavim#index#get(s:uri, s:items)

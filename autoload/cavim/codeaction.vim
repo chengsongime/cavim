@@ -236,7 +236,7 @@ function! s:apply_guarded(edit, title) abort
     let l:msg = a:title . ' would delete ' . len(l:dropped) . ' `ifdef/`endif line(s):'
           \ . "\n  " . join(l:lines, "\n  ") . (len(l:dropped) > 6 ? "\n  ..." : '')
           \ . "\n\nThe server cannot see code under undefined macros. Define them in"
-          \ . "\nlazyverilog.toml ([design] define = [...]) or the filelist (+define+)."
+          \ . "\n" . cavim#eda#toml_name() . " ([design] define = [...]) or the filelist (+define+)."
           \ . "\nApply anyway?"
     if !cavim#ui#confirm(l:msg, "&Apply\n&Cancel", 2)
       call cavim#ui#echo(a:title . ': cancelled (keeps the `ifdef blocks)', 'WarningMsg')

@@ -43,7 +43,7 @@ lclose
 call writefile(['module item_regs (input logic [3:0] d, output logic [3:0] q);', '    typedef struct packed { logic valid; logic [2:0] n; } item_t;',
       \ '    item_t [3:0] items;', '    always_comb begin', '        items = ''0;', '        for (int i = 0; i < 4; i++) items[i].valid = d[i];',
       \ '        for (int i = 0; i < 4; i++) q[i] = items[i].valid;', '    end', 'endmodule'], s:dir . '/items.sv')
-call writefile(['items.sv'], s:dir . '/' . get(split(join(filter(readfile(s:dir . '/lazyverilog.toml'), 'v:val =~# "^vcode"')), '"'), 1), 'a')
+call writefile(['items.sv'], s:dir . '/' . get(split(join(filter(readfile(s:dir . '/cavim.toml'), 'v:val =~# "^vcode"')), '"'), 1), 'a')
 CvRescan
 execute 'edit' fnameescape(s:dir . '/items.sv')
 for s:i in range(100)
